@@ -5,8 +5,17 @@
 ## 1. Emergency Commands Reference
 
 ```bash
-# Remount Root Filesystem Read-Write
+# Check Firmware Mode (UEFI vs Legacy BIOS) & Boot Timing
+test -d /sys/firmware/efi && echo UEFI || echo Legacy-BIOS
+systemd-analyze && systemd-analyze blame | head -n 10
+who -b
+
+# Remount Root Filesystem Read-Write (Emergency / Single-User Shell)
 mount -o remount,rw /
+
+# Validate /etc/fstab BEFORE Rebooting
+sudo findmnt --verify --verbose
+sudo mount -a
 
 # Update Bootloader Config
 sudo update-grub                              # Ubuntu/Debian
@@ -16,7 +25,7 @@ sudo grub2-mkconfig -o /boot/grub2/grub.cfg  # RHEL/Rocky
 sudo update-initramfs -u                      # Ubuntu/Debian
 sudo dracut -f                                # RHEL/Rocky
 
-# chroot Mount Sequence
+# Live USB chroot Mount Sequence
 sudo mount /dev/sda1 /mnt
 sudo mount --bind /dev /mnt/dev
 sudo mount --bind /proc /mnt/proc
@@ -28,4 +37,4 @@ sudo chroot /mnt
 
 | Previous | Index | Next |
 | :--- | :---: | ---: |
-| [← 11 - MCQ](./11-MCQ.md) | [Index](../../../README.md) | [Next Section (03 - Networking) →](../../03%20-%20Networking/01-OSI-and-TCPIP-Models/01-OSI-7-Layer-Reference-Model.md) |
+| [← 11 - MCQ](./11-MCQ.md) | [Index](../../../README.md) | [Next Module (34-Linux-Virtualization-KVM-QEMU-and-Libvirt) →](../34-Linux-Virtualization-KVM-QEMU-and-Libvirt/01-Virtualization-Fundamentals-Type1-vs-Type2-Hypervisors.md) |

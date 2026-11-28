@@ -1,4 +1,4 @@
-# 05 — Packet Analysis and Diagnostics: tcpdump, traceroute, and ping
+# 05 — Packet Analysis and Diagnostics: tcpdump, Wireshark/tshark, traceroute, and ping
 
 When high-level tools fail, low-level packet sniffing and path analysis reveal whether packets are dropped by firewalls, corrupted by routing loops, or delayed by network congestion.
 
@@ -37,9 +37,69 @@ sudo tcpdump -i any -nn -v 'port 53'
 
 ---
 
-## 2. Path Tracing: `traceroute` vs `mtr`
+## 2. Wireshark & `tshark` Packet Analysis
 
-### 2.1 How `traceroute` Works
+Production servers rarely have a GUI installed, yet Wireshark's protocol dissectors (TLS, HTTP/2, gRPC, DNS, MySQL, PostgreSQL, BGP, VXLAN) are unmatched for root-cause analysis. The standard SRE workflow is: **capture lightweight `.pcap` with `tcpdump`, then analyze with headless `tshark` on the server or download to Wireshark GUI locally**.
+
+```
+Production Server (CLI)                       Analysis (CLI tshark or Local Wireshark GUI)
+┌────────────────────────────────────┐        ┌───────────────────────────────────────────┐
+│ sudo tcpdump -i any -s 0 -nn \     │  scp   │ tshark -r incident.pcap -Y "filter"       │
+│   -w /tmp/incident.pcap 'port 443' │ ─────► │ OR open incident.pcap in Wireshark GUI    │
+└────────────────────────────────────┘        └───────────────────────────────────────────┘
+```
+
+### 2.1 Capture Filters (BPF) vs Display Filters (Wireshark / `tshark -Y`)
+Mixing up these two syntaxes is the #1 beginner mistake:
+
+| Aspect | Capture Filter (BPF) | Display Filter (Wireshark / `tshark -Y`) |
+| :--- | :--- | :--- |
+| **Where It Runs** | Inside Linux kernel **during capture** (`tcpdump`, `tshark -f`) | In Wireshark/`tshark` **after packets are captured** |
+| **Performance** | Ultra-fast; discards unwanted packets before hitting disk | Deep Layer 7 inspection over already-captured packets |
+| **Syntax Examples** | `host 10.0.1.5 and tcp port 443` | `ip.addr == 10.0.1.5 && tls.handshake` |
+| **DNS Example** | `udp port 53` | `dns.qry.name contains "prod.internal"` |
+| **HTTP Example** | `tcp port 80` | `http.request.method == "POST" && http.response.code >= 500` |
+
+### 2.2 High-Value Wireshark / `tshark` Display Filters
+
+| Incident Scenario | Display Filter (`-Y` in `tshark` or Wireshark Filter Bar) |
+| :--- | :--- |
+| **Inspect HTTP requests / errors** | `http.request` or `http.response.code >= 400` |
+| **Diagnose TLS handshake & SNI / cert mismatches** | `tls.handshake` or `tls.handshake.type == 1` (ClientHello) or `tls.alert_message` |
+| **Hunt TCP packet loss & retransmissions** | `tcp.analysis.retransmission \|\| tcp.analysis.fast_retransmission` |
+| **Detect TCP resets, zero-window stalls, or dup ACKs** | `tcp.flags.reset == 1` or `tcp.analysis.zero_window` or `tcp.analysis.flags` |
+| **Inspect DNS queries & NXDOMAIN/SERVFAIL failures** | `dns.qry.name` or `dns.flags.rcode != 0` |
+
+### 2.3 Production `tshark` Offline Analysis Commands
+```bash
+# Install headless tshark on Ubuntu/Debian (or RHEL: sudo dnf install -y wireshark-cli)
+sudo apt-get install -y tshark
+
+# 1. Capture safely with rotating ring buffer (5 files x 50 MB max — never fills disk!)
+sudo tcpdump -i any -s 0 -C 50 -W 5 -w /tmp/incident.pcap 'port 80 or port 443 or port 53'
+
+# 2. Filter offline PCAP for TCP retransmissions (spot congested links or faulty switches)
+tshark -r /tmp/incident.pcap -Y "tcp.analysis.retransmission"
+
+# 3. Extract DNS query names and response codes into clean columns
+tshark -r /tmp/incident.pcap -Y "dns" -T fields -e frame.time_relative -e ip.src -e dns.qry.name -e dns.flags.rcode
+
+# 4. Extract TLS SNI hostnames from ClientHello packets (works even though HTTPS payload is encrypted!)
+tshark -r /tmp/incident.pcap -Y "tls.handshake.type == 1" -T fields -e ip.src -e ip.dst -e tls.handshake.extensions_server_name
+
+# 5. Reconstruct an entire human-readable TCP conversation (Stream #0) in ASCII!
+tshark -r /tmp/incident.pcap -q -z follow,tcp,ascii,0
+
+# 6. Print protocol hierarchy and top TCP talkers summary
+tshark -r /tmp/incident.pcap -q -z io,phs
+tshark -r /tmp/incident.pcap -q -z conv,tcp
+```
+
+---
+
+## 3. Path Tracing: `traceroute` vs `mtr`
+
+### 3.1 How `traceroute` Works
 `traceroute` sends packets with incrementing TTL (Time to Live) values starting from `TTL=1`. Each Layer 3 router decrements TTL by 1. When TTL reaches 0, the router discards the packet and sends back an `ICMP Time Exceeded` message, revealing the router's IP.
 
 ```bash
@@ -53,7 +113,7 @@ traceroute -I example.com
 sudo traceroute -T -p 443 example.com
 ```
 
-### 2.2 `mtr` (My Traceroute - Dynamic Real-Time Diagnostic)
+### 3.2 `mtr` (My Traceroute - Dynamic Real-Time Diagnostic)
 `mtr` combines `traceroute` and `ping` into a live, continuously updating diagnostic tool.
 ```bash
 # Run interactive live MTR
@@ -76,7 +136,7 @@ Host                           Loss%   Snt   Last   Avg  Best  Wrst StDev
 
 ---
 
-## 3. Path MTU Discovery with `ping`
+## 4. Path MTU Discovery with `ping`
 
 Test whether packets are being dropped due to MTU limitations using the "Don't Fragment" (DF) bit:
 

@@ -1,80 +1,276 @@
 # Automating IaC Pipelines with Cloud Build and Terraform
 
-> **Module**: GCP Infrastructure as Code (Deployment Manager & Config Connector)  
-> **Level**: Production & Deep-Dive  
+> **Module Focus:** Building production GitOps CI/CD pipelines for GCP Infrastructure as Code—separating Pull Request **Plan + Policy-as-Code (`gcloud beta terraform vet`)** from Main-branch **Apply + Manual Approval Gates**, enforcing split Read-Only vs. Scoped-Write Service Accounts, integrating `tflint`/`checkov`/`infracost`, and leveraging **Google Cloud Infrastructure Manager** as a serverless execution backend.
 
 ---
 
-## 📌 Executive Summary
-Understanding **Automating IaC Pipelines with Cloud Build and Terraform** is crucial for designing, building, and operating production systems on Google Cloud Platform (GCP). This guide covers underlying cloud mechanics, enterprise deployment configurations, security controls, and operational workflows.
+## 1. Production GitOps Architecture for GCP IaC
 
----
-
-## 🏗 Architecture & Core Mechanics
+Never run `terraform apply` from developer laptops against staging or production GCP projects. Instead, enforce **Git as the sole change control plane** using a dual-pipeline workflow:
 
 ```
-+-------------------------------------------------------------------------------+
-|                        GCP Global Network & Resource Scope                   |
-+-------------------------------------------------------------------------------+
-|  Organization  -->  Folders  -->  Projects  -->  Resources (VPC, GCE, GKE)   |
-|  IAM Policies  -->  Org Policies  -->  Billing Accounts  --> Audit Logs       |
-+-------------------------------------------------------------------------------+
+Developer Feature Branch ──► Pull Request (PR)
+                                  │
+                                  ▼  (Trigger 1: PR Validation — Read-Only Plan SA)
+                     ┌────────────────────────────────────────────────────────┐
+                     │           Cloud Build: cloudbuild-plan.yaml            │
+                     │  1. terraform fmt -check & terraform validate          │
+                     │  2. tflint + checkov / trivy static security scan      │
+                     │  3. terraform plan -out=tfplan.binary                  │
+                     │  4. terraform show -json tfplan.binary > tfplan.json   │
+                     │  5. gcloud beta terraform vet (OPA / Rego CAI Policy!) │
+                     │  6. infracost diff (Monthly cost delta posted to PR)   │
+                     └────────────────────────┬───────────────────────────────┘
+                                              │
+                         Peer Review + Branch Protection + Green Checks
+                                              │
+                                              ▼  Merge to `main`
+                                  (Trigger 2: Apply — Scoped Write Apply SA)
+                     ┌────────────────────────────────────────────────────────┐
+                     │           Cloud Build: cloudbuild-apply.yaml           │
+                     │  1. Optional Cloud Build Manual Approval Gate (Prod!)  │
+                     │  2. terraform init & terraform plan                    │
+                     │  3. Re-run gcloud beta terraform vet (prevent TOCTOU)  │
+                     │  4. terraform apply -auto-approve (or infra-manager)   │
+                     └────────────────────────────────────────────────────────┘
 ```
 
-### Key Concepts
-1. **Security & Perimeter Defense**: VPC Service Controls perimeters, Cloud Armor WAF rules, and KMS encryption management.
-2. **Infrastructure as Code**: Managing GCP declarative state using Terraform Google Provider, Cloud Build pipelines, and Kubernetes Config Connector.
-3. **Hybrid Cloud Governance**: Multi-cluster fleet management via Anthos (GKE Enterprise) and Anthos Config Management (ACM) GitOps.
-4. **FinOps & Cost Governance**: Exporting granular billing data to BigQuery, utilizing Committed Use Discounts (CUDs), and enforcing budget alert notifications.
+### Security Principle: Split Plan SA vs. Apply SA
+
+A major security mistake in CI/CD IaC pipelines is running **both** untrusted Pull Request builds and trusted Main-branch deploys under the same privileged Service Account. If an attacker opens a PR with a malicious `external` data source or `local-exec` provisioner, an overly privileged PR runner leaks production credentials!
+
+| Pipeline Trigger | Service Account | IAM Scope |
+| :--- | :--- | :--- |
+| **PR Plan Pipeline** (`pull_request`) | `tf-prod-plan-sa@acme-iac-seed.iam.gserviceaccount.com` | **Read-Only** (`roles/viewer`, `roles/iam.securityReviewer`, `roles/storage.objectUser` on state bucket for lockfile only—or `terraform plan -lock=false` on strictly read-only state buckets!) |
+| **Main Apply Pipeline** (`push` to `main`) | `tf-prod-apply-sa@acme-iac-seed.iam.gserviceaccount.com` | **Scoped Write** roles strictly required for that stack layer (e.g., Network Admin for network stack; never `roles/owner`), protected by **Branch Protection** + **Cloud Build Approval Gate**. |
 
 ---
 
-## 🛠 Command Line & Automation Examples
+## 2. Policy-as-Code Shift-Left with `gcloud beta terraform vet`
 
-### `gcloud` CLI Management
+Static scanners like `checkov` and `trivy` inspect raw HCL syntax, which misses resolved module outputs, dynamic variables, and GCP Organization Policy semantics. **`gcloud beta terraform vet`** bridges this gap:
+
+1. It reads a compiled Terraform plan (`tfplan.json` generated by `terraform show -json`).
+2. It translates every planned GCP resource change into **Cloud Asset Inventory (CAI)** asset JSON format.
+3. It evaluates those CAI assets against your organization's **Google Cloud Policy Library** (OPA / Rego `ConstraintTemplate` + `Constraint` files—the exact same policy library used by GKE Policy Controller and Security Command Center!).
+4. If a PR attempts to create a public GCS bucket, open SSH `0.0.0.0/0` firewall rule, or provision a Cloud SQL database without SSL/private IP, **`terraform vet` fails the PR BEFORE `terraform apply` ever runs**.
+
+### Running `gcloud beta terraform vet` Locally and in CI
+
 ```bash
-# Export secrets securely using Secret Manager
-gcloud secrets create db-password --replication-policy="automatic"
-echo -n "SuperSecretPass123" | gcloud secrets versions add db-password --data-file=-
+# 1. Generate binary plan and convert to JSON
+terraform plan -out=tfplan.binary
+terraform show -json tfplan.binary > tfplan.json
 
-# Configure Cloud KMS Key Ring and CryptoKey
-gcloud kms keyrings create prod-keyring --location=us-central1
-gcloud kms keys create app-key --location=us-central1 --keyring=prod-keyring --purpose=encryption
+# 2. Validate planned CAI assets against your Policy Library repository
+gcloud beta terraform vet tfplan.json \
+  --policy-library="./policy-library" \
+  --project="${PROJECT_ID}" \
+  --format=json
 ```
 
-### Terraform Infrastructure as Code (GCS Backend & CMEK)
-```hcl
-terraform {
-  backend "gcs" {
-    bucket = "terraform-state-prod-bucket"
-    prefix = "infrastructure/state"
-  }
-}
+### Example OPA/Rego Constraint Blocking Public Cloud Storage Buckets
 
-resource "google_storage_bucket" "secure_bucket" {
-  name                        = "enterprise-data-secure-bucket"
-  location                    = "US"
-  uniform_bucket_level_access = true
-
-  encryption {
-    default_kms_key_name = google_kms_crypto_key.app_key.id
-  }
-}
+```yaml
+# policy-library/policies/constraints/gcs_require_ubla.yaml
+apiVersion: constraints.gatekeeper.sh/v1alpha1
+kind: GCPStorageBucketUniformAccessConstraintV1
+metadata:
+  name: require-uniform-bucket-level-access
+  annotations:
+    description: "All GCS buckets must enforce Uniform Bucket-Level Access (UBLA)."
+spec:
+  severity: high
+  match:
+    target:
+      - "organizations/123456789012/**"
+  parameters: {}
 ```
 
 ---
 
-## 💡 Production Best Practices
-- **VPC Service Controls**: Create security perimeters around sensitive data APIs (BigQuery, GCS) to prevent unauthorized data exfiltration.
-- **GitOps for Multi-Cluster**: Use Anthos Config Management (ACM) to sync Kubernetes manifests across hybrid/multi-cloud GKE clusters from a single Git source of truth.
-- **FinOps Automation**: Export GCP billing export to BigQuery daily and schedule Looker Studio dashboards to track spend anomalies.
-- **CMEK Lifecycle**: Rotate Customer-Managed Encryption Keys in Cloud KMS on an automated annual cycle.
+## 3. Static Analysis & FinOps Gates (`tflint`, `checkov`/`trivy`, `infracost`)
+
+Combine `terraform vet` with fast static checks for defense in depth:
+
+| Tool | Stage | What It Catches |
+| :--- | :--- | :--- |
+| **`terraform fmt -check`** | Pre-plan | Inconsistent HCL formatting |
+| **`terraform validate`** | Pre-plan | Syntax errors, undeclared variables, invalid provider arguments |
+| **`tflint` (with GCP ruleset)** | Pre-plan | Invalid GCE machine types, deprecated regions/zones, unused declarations |
+| **`trivy config` / `checkov`** | Pre-plan | Hardcoded credentials, missing CMEK, unencrypted disks, open firewall CIDRs |
+| **`gcloud beta terraform vet`** | Post-plan | Resolved GCP CAI Policy Library & Organization Policy compliance violations |
+| **`infracost diff`** | Post-plan | Projected monthly USD cost impact (e.g., `+$1,420/mo` if someone accidentally picks `db-custom-32-131072`) |
 
 ---
 
-## 🔗 Related Resources
-- [Google Cloud Security Documentation](https://cloud.google.com/security/docs)
-- [GCP FinOps & Cost Management](https://cloud.google.com/cost-management)
+## 4. Production Cloud Build Configurations
+
+### 4.1 Pull Request Validation Pipeline (`cloudbuild-plan.yaml`)
+
+```yaml
+# cloudbuild-plan.yaml — Runs on Pull Requests using Read-Only Plan SA
+serviceAccount: "projects/${_SEED_PROJECT}/serviceAccounts/tf-${_ENV}-plan-sa@${_SEED_PROJECT}.iam.gserviceaccount.com"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: "E2_HIGHCPU_8"
+
+substitutions:
+  _ENV: "prod"
+  _STACK_DIR: "environments/prod/workloads"
+  _SEED_PROJECT: "acme-iac-seed-prod"
+  _POLICY_REPO: "https://github.com/acme-corp/gcp-policy-library.git"
+
+steps:
+  # Step 1: Formatting & static lint check
+  - id: "tf-fmt-and-init"
+    name: "hashicorp/terraform:1.9.8"
+    dir: "${_STACK_DIR}"
+    entrypoint: "sh"
+    args:
+      - "-c"
+      - |
+        set -euo pipefail
+        terraform fmt -check -recursive
+        terraform init -input=false -no-color
+        terraform validate -no-color
+
+  # Step 2: Static IaC security scan via Trivy
+  - id: "trivy-iac-scan"
+    name: "aquasec/trivy:0.56.2"
+    dir: "${_STACK_DIR}"
+    args:
+      - "config"
+      - "--exit-code=1"
+      - "--severity=HIGH,CRITICAL"
+      - "."
+
+  # Step 3: Generate Terraform Plan & JSON representation
+  - id: "tf-plan"
+    name: "hashicorp/terraform:1.9.8"
+    dir: "${_STACK_DIR}"
+    entrypoint: "sh"
+    args:
+      - "-c"
+      - |
+        set -euo pipefail
+        terraform plan -input=false -no-color -out=/workspace/tfplan.binary
+        terraform show -json /workspace/tfplan.binary > /workspace/tfplan.json
+
+  # Step 4: Policy-as-Code verification via gcloud beta terraform vet
+  - id: "terraform-vet-policy-gate"
+    name: "gcr.io/google.com/cloudsdktool/google-cloud-cli:slim"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        set -euo pipefail
+        gcloud components install terraform-tools --quiet
+        git clone --depth=1 "${_POLICY_REPO}" /workspace/policy-library
+        VIOLATIONS=$(gcloud beta terraform vet /workspace/tfplan.json \
+          --policy-library=/workspace/policy-library \
+          --project="${PROJECT_ID}" \
+          --format=json)
+        echo "${VIOLATIONS}"
+        if [ "${VIOLATIONS}" != "[]" ]; then
+          echo "ERROR: Policy violations detected by terraform vet! Blocking PR."
+          exit 1
+        fi
+```
+
+### 4.2 Main Branch Deployment Pipeline (`cloudbuild-apply.yaml`)
+
+```yaml
+# cloudbuild-apply.yaml — Runs ONLY on protected `main` branch with Approval Gate
+serviceAccount: "projects/${_SEED_PROJECT}/serviceAccounts/tf-${_ENV}-apply-sa@${_SEED_PROJECT}.iam.gserviceaccount.com"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: "E2_HIGHCPU_8"
+
+substitutions:
+  _ENV: "prod"
+  _STACK_DIR: "environments/prod/workloads"
+  _SEED_PROJECT: "acme-iac-seed-prod"
+
+steps:
+  - id: "tf-init"
+    name: "hashicorp/terraform:1.9.8"
+    dir: "${_STACK_DIR}"
+    args: ["init", "-input=false", "-no-color"]
+
+  - id: "tf-plan-and-apply"
+    name: "hashicorp/terraform:1.9.8"
+    dir: "${_STACK_DIR}"
+    entrypoint: "sh"
+    args:
+      - "-c"
+      - |
+        set -euo pipefail
+        terraform plan -input=false -no-color -out=/workspace/apply.tfplan
+        terraform apply -input=false -no-color -auto-approve /workspace/apply.tfplan
+```
+
+### 4.3 Creating Cloud Build Triggers with Manual Approval Gate (Prod)
+
+```bash
+# PR Plan Trigger (automatic on every Pull Request)
+gcloud builds triggers create github \
+  --name="iac-prod-pr-plan" \
+  --region="us-central1" \
+  --repo-owner="acme-corp" \
+  --repo-name="gcp-platform-infra" \
+  --pull-request-pattern="^main$" \
+  --build-config="cloudbuild-plan.yaml" \
+  --service-account="projects/acme-iac-seed-prod/serviceAccounts/tf-prod-plan-sa@acme-iac-seed-prod.iam.gserviceaccount.com"
+
+# Main Branch Apply Trigger with Mandatory Manual Approval Gate
+gcloud builds triggers create github \
+  --name="iac-prod-main-apply" \
+  --region="us-central1" \
+  --repo-owner="acme-corp" \
+  --repo-name="gcp-platform-infra" \
+  --branch-pattern="^main$" \
+  --build-config="cloudbuild-apply.yaml" \
+  --require-approval \
+  --service-account="projects/acme-iac-seed-prod/serviceAccounts/tf-prod-apply-sa@acme-iac-seed-prod.iam.gserviceaccount.com"
+```
+
+> **Cloud Build Console Approval Gate:** With `--require-approval` enabled, every merge to `main` pauses in **Google Cloud Console → Cloud Build → History → Pending Approval** until a designated release approver (`roles/cloudbuild.approver`) explicitly inspects the diff and clicks **Approve**.
+
+---
+
+## 5. Serverless Alternative: Automating via Google Cloud Infrastructure Manager
+
+Instead of installing Terraform containers and maintaining `cloudbuild.yaml` state plumbing yourself, CI/CD pipelines (Cloud Build or GitHub Actions with Workload Identity Federation) can call **Infrastructure Manager** directly:
+
+```bash
+# On Pull Request: Create a managed Preview directly from the PR Git commit SHA
+gcloud infra-manager previews create "pr-${PR_NUMBER}-${SHORT_SHA}" \
+  --location="us-central1" \
+  --service-account="projects/${SEED_PROJECT}/serviceAccounts/${IM_SA}" \
+  --git-source-repo="https://github.com/acme-corp/gcp-platform-infra" \
+  --git-source-directory="environments/prod/workloads" \
+  --git-source-ref="${COMMIT_SHA}" \
+  --deployment="projects/${SEED_PROJECT}/locations/us-central1/deployments/prod-workloads"
+
+# Export the preview results for PR review / policy validation
+gcloud infra-manager previews export "pr-${PR_NUMBER}-${SHORT_SHA}" \
+  --location="us-central1"
+
+# On Merge to Main: Apply the exact Git commit SHA as a new immutable revision
+gcloud infra-manager deployments apply \
+  "projects/${SEED_PROJECT}/locations/us-central1/deployments/prod-workloads" \
+  --service-account="projects/${SEED_PROJECT}/serviceAccounts/${IM_SA}" \
+  --git-source-repo="https://github.com/acme-corp/gcp-platform-infra" \
+  --git-source-directory="environments/prod/workloads" \
+  --git-source-ref="${COMMIT_SHA}"
+```
+
+### GitHub Actions Alternative: Keyless Workload Identity Federation (WIF)
+
+If your CI runs in GitHub Actions rather than Cloud Build, **never** store a GCP Service Account JSON key in GitHub Secrets. Use `google-github-actions/auth@v2` with an OIDC Workload Identity Pool Provider restricted by `assertion.repository` and `assertion.ref == 'refs/heads/main'` so feature branches cannot mint production Apply tokens.
 
 ---
 
