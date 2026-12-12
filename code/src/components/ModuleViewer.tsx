@@ -13,6 +13,7 @@ import {
   Sparkles,
   ChevronDown,
   Table2,
+  ArrowUp,
 } from 'lucide-react';
 import type { ModulePayload, ModuleSummary, StudyMode } from '../types';
 import { QuestionCard } from './QuestionCard';
@@ -55,6 +56,13 @@ export function ModuleViewer({
   const [statusFilter, setStatusFilter] = useState<'all' | 'unseen' | 'flagged' | 'mastered'>('all');
   const [keyword, setKeyword] = useState('');
   const [showIntro, setShowIntro] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowScrollTop(window.scrollY > 500);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     setSelectedDifficulty('All');
@@ -126,9 +134,9 @@ export function ModuleViewer({
       : 0;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+    <div className="w-full px-4 sm:px-6 lg:px-10 py-6 space-y-5">
       {/* Clean White Module Header */}
-      <header className="rounded-xl bg-white border border-slate-200 p-5 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <header className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-7 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
           <span className="text-xs font-semibold text-blue-600">{moduleData.topicTitle}</span>
           <span className="text-xs font-medium text-slate-400">
@@ -380,6 +388,18 @@ export function ModuleViewer({
           </button>
         )}
       </footer>
+
+      {showScrollTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll back to top"
+          title="Back to top"
+          className="fixed bottom-6 right-6 z-40 p-3 rounded-full bg-white border border-slate-200 text-slate-700 hover:text-blue-600 hover:border-blue-300 shadow-lg transition-all cursor-pointer"
+        >
+          <ArrowUp className="w-4 h-4" />
+        </button>
+      )}
     </div>
   );
 }

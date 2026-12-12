@@ -18,6 +18,7 @@ interface SidebarProps {
   catalog: Catalog;
   activeModuleId: string | null;
   activeTopicKey: string | null;
+  collapsedDesktop: boolean;
   onSelectHome: () => void;
   onSelectTopic: (collectionId: string, topicId: string) => void;
   onSelectModule: (moduleId: string) => void;
@@ -70,6 +71,7 @@ export function Sidebar({
   catalog,
   activeModuleId,
   activeTopicKey,
+  collapsedDesktop,
   onSelectHome,
   onSelectTopic,
   onSelectModule,
@@ -288,9 +290,11 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:block w-72 shrink-0 h-screen sticky top-0">
-        {content}
-      </aside>
+      {!collapsedDesktop && (
+        <aside className="hidden lg:block w-72 shrink-0 h-screen sticky top-0">
+          {content}
+        </aside>
+      )}
 
       {isOpenMobile && (
         <div className="fixed inset-0 z-50 lg:hidden flex">

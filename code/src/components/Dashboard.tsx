@@ -69,7 +69,7 @@ export function Dashboard({
       : catalog.collections.filter((c) => c.id === activeCollectionId);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="w-full px-4 sm:px-6 lg:px-10 py-7 space-y-8">
       {/* Clean White ERP Executive Header */}
       <section className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -235,7 +235,7 @@ export function Dashboard({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
             {collection.topics.map((topic) => {
               const mcqCount = topic.modules.filter((m) => m.kind === 'mcq').length;
               const scenarioCount = topic.modules.filter((m) => m.kind === 'scenario').length;

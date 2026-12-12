@@ -96,6 +96,24 @@ markedInstance.use({
     codespan({ text }: Tokens.Codespan): string {
       return `<code class="notranslate" translate="no">${escapeHtml(text)}</code>`;
     },
+    table(this: Renderer, token: Tokens.Table): string {
+      let header = '';
+      let body = '';
+      let cell = '';
+      for (let j = 0; j < token.header.length; j++) {
+        cell += this.tablecell(token.header[j]);
+      }
+      header += this.tablerow({ text: cell });
+      for (let j = 0; j < token.rows.length; j++) {
+        const row = token.rows[j];
+        cell = '';
+        for (let k = 0; k < row.length; k++) {
+          cell += this.tablecell(row[k]);
+        }
+        body += this.tablerow({ text: cell });
+      }
+      return `<div class="table-scroll-wrapper"><table><thead>${header}</thead>${body ? `<tbody>${body}</tbody>` : ''}</table></div>`;
+    },
     link(this: Renderer, { href, title, tokens }: Tokens.Link): string {
       const body = this.parser.parseInline(tokens);
       const safeHref = href && /^(https?:\/\/|#|\/|\.)/i.test(href) ? href : '#';

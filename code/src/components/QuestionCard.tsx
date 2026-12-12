@@ -75,16 +75,16 @@ export function QuestionCard({
   return (
     <article
       id={`q-${item.id}`}
-      className={`rounded-xl border transition-all bg-white ${
+      className={`rounded-2xl border transition-all bg-white ${
         highlighted
           ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-md'
           : isMastered
-          ? 'border-emerald-300 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
-          : 'border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300'
+          ? 'border-emerald-300 shadow-[0_1px_3px_rgba(15,23,42,0.03)]'
+          : 'border-slate-200/90 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:border-slate-300'
       }`}
     >
       {/* Question Header */}
-      <div className="p-5 sm:p-6">
+      <div className="p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="notranslate px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 font-mono" translate="no">
@@ -138,7 +138,7 @@ export function QuestionCard({
         </div>
 
         {/* Question Prompt */}
-        <h3 className="text-base sm:text-[17px] font-semibold text-slate-900 leading-snug">
+        <h3 className="text-lg sm:text-[19px] font-bold text-slate-900 leading-snug tracking-[-0.01em]">
           <MarkdownContent markdown={item.question} inline />
         </h3>
 
@@ -199,11 +199,11 @@ export function QuestionCard({
 
       {/* Practice Recall Toggle */}
       {studyMode === 'practice' && !isMcq && (
-        <div className="px-5 sm:px-6 pb-5">
+        <div className="px-6 sm:px-7 pb-5">
           <button
             type="button"
             onClick={() => setRevealed((r) => !r)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
           >
             {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             <span key={revealed ? 'hide' : 'reveal'}>{revealed ? 'Hide Answer' : 'Reveal Answer'}</span>
@@ -213,7 +213,7 @@ export function QuestionCard({
 
       {/* Answer / Explanation */}
       {showAnswer && item.answerMarkdown && (
-        <div className="px-5 sm:px-6 pb-6 pt-4 border-t border-slate-100 bg-slate-50/40 rounded-b-xl">
+        <div className="px-6 sm:px-7 pb-7 pt-5 border-t border-slate-100 bg-[#fcfdfe] rounded-b-2xl">
           {isMcq && item.correctOption && (
             <div className="mb-2 text-xs font-bold text-emerald-700 uppercase tracking-wide">
               Correct Answer: Option {item.correctOption}

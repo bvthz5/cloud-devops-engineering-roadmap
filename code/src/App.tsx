@@ -6,6 +6,10 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import type { Catalog, Collection, ModulePayload, ModuleSummary, Topic } from './types';
 import { useStudyProgress } from './hooks/useStudyProgress';
@@ -44,6 +48,8 @@ export function App() {
   const [moduleLoading, setModuleLoading] = useState(false);
   const [moduleError, setModuleError] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
   const {
@@ -114,6 +120,28 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        setSidebarCollapsed(true);
+      } else {
+        await document.exitFullscreen();
+        setSidebarCollapsed(false);
+      }
+    } catch {
+      setSidebarCollapsed((prev) => !prev);
+    }
   }, []);
 
   const activeModuleId = route.view === 'module' ? route.moduleId : null;
@@ -228,6 +256,7 @@ export function App() {
         catalog={catalog}
         activeModuleId={activeModuleId}
         activeTopicKey={activeTopicKey}
+        collapsedDesktop={sidebarCollapsed}
         onSelectHome={navigateHome}
         onSelectTopic={navigateToTopic}
         onSelectModule={(id) => navigateToModule(id)}
@@ -237,7 +266,7 @@ export function App() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Clean White ERP Top Bar */}
-        <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0 text-sm">
             <button
               type="button"
@@ -246,6 +275,20 @@ export function App() {
               className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
             >
               <Menu className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              aria-label={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar for wider view'}
+              title={sidebarCollapsed ? 'Show sidebar' : 'Expand content width'}
+              className="hidden lg:inline-flex p-1.5 -ml-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
             </button>
 
             <button
@@ -310,6 +353,20 @@ export function App() {
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{masteredCount}</span>
             </div>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen reading mode'}
+              title={isFullscreen ? 'Exit full screen' : 'Full screen reading mode'}
+              className="p-1.5 rounded-lg bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-4 h-4" />
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
+            </button>
           </div>
         </header>
 
