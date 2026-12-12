@@ -1,0 +1,392 @@
+import { useState, useMemo, useCallback, useEffect } from 'react';
+import {
+  Menu,
+  Search,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+} from 'lucide-react';
+import type { Catalog, Collection, ModulePayload, ModuleSummary, Topic } from './types';
+import { useStudyProgress } from './hooks/useStudyProgress';
+import { Sidebar } from './components/Sidebar';
+import { Dashboard } from './components/Dashboard';
+import { TopicOverview } from './components/TopicOverview';
+import { ModuleViewer } from './components/ModuleViewer';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
+
+type RouteState =
+  | { view: 'home' }
+  | { view: 'topic'; collectionId: string; topicId: string }
+  | { view: 'module'; moduleId: string };
+
+function parseHashRoute(): RouteState {
+  const hash = window.location.hash;
+  if (hash.startsWith('#/module/')) {
+    const moduleId = decodeURIComponent(hash.slice('#/module/'.length));
+    if (moduleId) return { view: 'module', moduleId };
+  }
+  if (hash.startsWith('#/topic/')) {
+    const rest = hash.slice('#/topic/'.length);
+    const [collectionId, topicId] = rest.split('/').map(decodeURIComponent);
+    if (collectionId && topicId) return { view: 'topic', collectionId, topicId };
+  }
+  return { view: 'home' };
+}
+
+export function App() {
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [catalogError, setCatalogError] = useState('');
+  const [route, setRoute] = useState<RouteState>(parseHashRoute);
+  const [focusItemId, setFocusItemId] = useState<string | null>(null);
+  const [moduleData, setModuleData] = useState<ModulePayload | null>(null);
+  const [moduleLoading, setModuleLoading] = useState(false);
+  const [moduleError, setModuleError] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const {
+    mastered,
+    flagged,
+    mcqChoices,
+    recentModuleIds,
+    toggleMastered,
+    toggleFlagged,
+    setMcqChoice,
+    resetModuleMcqs,
+    recordRecentModule,
+    masteredCount,
+    flaggedCount,
+  } = useStudyProgress();
+
+  useEffect(() => {
+    fetch('./data/catalog.json')
+      .then((res) => {
+        if (!res.ok) throw new Error('Could not load static Q&A catalog');
+        return res.json() as Promise<Catalog>;
+      })
+      .then((data) => setCatalog(data))
+      .catch((err) =>
+        setCatalogError(err instanceof Error ? err.message : 'Failed to load catalog')
+      );
+  }, []);
+
+  const { orderedModules, moduleLookup, topicLookup } = useMemo(() => {
+    const list: ModuleSummary[] = [];
+    const lookup: Record<
+      string,
+      { module: ModuleSummary; topic: Topic; collection: Collection; index: number }
+    > = {};
+    const tLookup: Record<string, { collection: Collection; topic: Topic }> = {};
+
+    if (!catalog) {
+      return { orderedModules: list, moduleLookup: lookup, topicLookup: tLookup };
+    }
+
+    for (const col of catalog.collections) {
+      for (const topic of col.topics) {
+        tLookup[`${col.id}-${topic.id}`] = { collection: col, topic };
+        for (const mod of topic.modules) {
+          lookup[mod.id] = { module: mod, topic, collection: col, index: list.length };
+          list.push(mod);
+        }
+      }
+    }
+    return { orderedModules: list, moduleLookup: lookup, topicLookup: tLookup };
+  }, [catalog]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setRoute(parseHashRoute());
+      setFocusItemId(null);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const activeModuleId = route.view === 'module' ? route.moduleId : null;
+  const activeTopicKey =
+    route.view === 'topic' ? `${route.collectionId}-${route.topicId}` : null;
+
+  useEffect(() => {
+    if (!activeModuleId || !catalog) {
+      setModuleData(null);
+      setModuleError('');
+      return;
+    }
+
+    const entry = moduleLookup[activeModuleId];
+    if (!entry) {
+      setModuleError(`Module "${activeModuleId}" was not found in the catalog.`);
+      setModuleData(null);
+      return;
+    }
+
+    let cancelled = false;
+    setModuleLoading(true);
+    setModuleError('');
+
+    fetch(`./${entry.module.dataFile}`)
+      .then((res) => {
+        if (!res.ok) throw new Error('Failed to fetch module content');
+        return res.json() as Promise<ModulePayload>;
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setModuleData(data);
+        setModuleLoading(false);
+        recordRecentModule(activeModuleId);
+        if (!focusItemId) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setModuleError(err instanceof Error ? err.message : 'Unable to load module');
+        setModuleLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeModuleId, catalog, moduleLookup, recordRecentModule, focusItemId]);
+
+  const navigateHome = useCallback(() => {
+    window.location.hash = '#/';
+    setRoute({ view: 'home' });
+    setFocusItemId(null);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const navigateToTopic = useCallback((collectionId: string, topicId: string) => {
+    setFocusItemId(null);
+    setRoute({ view: 'topic', collectionId, topicId });
+    window.location.hash = `#/topic/${encodeURIComponent(collectionId)}/${encodeURIComponent(topicId)}`;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const navigateToModule = useCallback((moduleId: string, itemId: string | null = null) => {
+    setFocusItemId(itemId);
+    setRoute({ view: 'module', moduleId });
+    window.location.hash = `#/module/${encodeURIComponent(moduleId)}`;
+  }, []);
+
+  if (catalogError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#f5f7fa] text-slate-900">
+        <div className="max-w-md w-full rounded-2xl bg-white border border-rose-200 p-6 text-center space-y-3 shadow-xs">
+          <AlertCircle className="w-8 h-8 text-rose-600 mx-auto" />
+          <h1 className="text-lg font-bold">Failed to Load Study Data</h1>
+          <p className="text-sm text-slate-600">{catalogError}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!catalog) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f5f7fa] text-slate-600">
+        <div className="flex items-center gap-2.5 text-sm font-medium">
+          <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+          <span>Loading Workspace...</span>
+        </div>
+      </div>
+    );
+  }
+
+  const currentModuleLookup = activeModuleId ? moduleLookup[activeModuleId] : undefined;
+  const currentTopicLookup = activeTopicKey
+    ? topicLookup[activeTopicKey]
+    : currentModuleLookup
+    ? { collection: currentModuleLookup.collection, topic: currentModuleLookup.topic }
+    : undefined;
+
+  const prevModule =
+    currentModuleLookup && currentModuleLookup.index > 0
+      ? orderedModules[currentModuleLookup.index - 1]
+      : null;
+  const nextModule =
+    currentModuleLookup && currentModuleLookup.index < orderedModules.length - 1
+      ? orderedModules[currentModuleLookup.index + 1]
+      : null;
+
+  return (
+    <div className="min-h-screen flex bg-[#f5f7fa] text-slate-900">
+      <Sidebar
+        catalog={catalog}
+        activeModuleId={activeModuleId}
+        activeTopicKey={activeTopicKey}
+        onSelectHome={navigateHome}
+        onSelectTopic={navigateToTopic}
+        onSelectModule={(id) => navigateToModule(id)}
+        isOpenMobile={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
+
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Clean White ERP Top Bar */}
+        <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0 text-sm">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open curriculum menu"
+              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={navigateHome}
+              className="font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
+            >
+              Workspace
+            </button>
+
+            {currentTopicLookup && (
+              <>
+                <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigateToTopic(
+                      currentTopicLookup.collection.id,
+                      currentTopicLookup.topic.id
+                    )
+                  }
+                  className={`truncate transition-colors cursor-pointer ${
+                    currentModuleLookup
+                      ? 'font-medium text-slate-600 hover:text-blue-600 hidden sm:inline'
+                      : 'font-semibold text-slate-900'
+                  }`}
+                >
+                  {currentTopicLookup.topic.title}
+                </button>
+              </>
+            )}
+
+            {currentModuleLookup && (
+              <>
+                <ChevronRight className="w-4 h-4 text-slate-300 shrink-0 hidden sm:inline" />
+                <span className="font-semibold text-slate-900 truncate">
+                  {currentModuleLookup.module.title}
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-slate-100/70 text-xs text-slate-600 transition-colors cursor-pointer"
+            >
+              <Search className="w-3.5 h-3.5 text-slate-400" />
+              <span className="hidden sm:inline">Search...</span>
+              <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] rounded bg-white border border-slate-200 text-slate-500 font-mono">
+                Ctrl K
+              </kbd>
+            </button>
+
+            <div
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-semibold tabular-nums"
+              title="Total questions completed"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{masteredCount}</span>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Workspace */}
+        <main className="flex-1">
+          {route.view === 'home' ? (
+            <Dashboard
+              catalog={catalog}
+              masteredCount={masteredCount}
+              flaggedCount={flaggedCount}
+              recentModuleIds={recentModuleIds}
+              moduleLookup={moduleLookup}
+              onSelectTopic={navigateToTopic}
+              onSelectModule={(id) => navigateToModule(id)}
+              onOpenSearch={() => setSearchOpen(true)}
+            />
+          ) : route.view === 'topic' ? (
+            currentTopicLookup ? (
+              <TopicOverview
+                collectionTitle={currentTopicLookup.collection.title}
+                topic={currentTopicLookup.topic}
+                mastered={mastered}
+                onSelectModule={(id) => navigateToModule(id)}
+              />
+            ) : (
+              <div className="max-w-xl mx-auto mt-12 p-6 rounded-2xl bg-white border border-rose-200 text-center space-y-3 shadow-xs">
+                <AlertCircle className="w-7 h-7 text-rose-600 mx-auto" />
+                <p className="text-sm text-slate-600">Topic not found.</p>
+                <button
+                  type="button"
+                  onClick={navigateHome}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 cursor-pointer"
+                >
+                  Back to Overview
+                </button>
+              </div>
+            )
+          ) : moduleLoading ? (
+            <div className="p-16 flex items-center justify-center gap-2.5 text-sm text-slate-500">
+              <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+              <span>Loading module...</span>
+            </div>
+          ) : moduleError ? (
+            <div className="max-w-xl mx-auto mt-12 p-6 rounded-2xl bg-white border border-rose-200 text-center space-y-3 shadow-xs">
+              <AlertCircle className="w-7 h-7 text-rose-600 mx-auto" />
+              <p className="text-sm text-slate-600">{moduleError}</p>
+              <button
+                type="button"
+                onClick={navigateHome}
+                className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 cursor-pointer"
+              >
+                Back to Overview
+              </button>
+            </div>
+          ) : moduleData ? (
+            <ModuleViewer
+              moduleData={moduleData}
+              prevModule={prevModule}
+              nextModule={nextModule}
+              focusItemId={focusItemId}
+              mastered={mastered}
+              flagged={flagged}
+              mcqChoices={mcqChoices}
+              onSelectModule={(id) => navigateToModule(id)}
+              onToggleMastered={toggleMastered}
+              onToggleFlagged={toggleFlagged}
+              onSelectMcqOption={setMcqChoice}
+              onResetModuleMcqs={resetModuleMcqs}
+            />
+          ) : null}
+        </main>
+      </div>
+
+      <GlobalSearchModal
+        isOpen={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelectResult={(moduleId, itemId) => navigateToModule(moduleId, itemId)}
+      />
+    </div>
+  );
+}
+
+export default App;
