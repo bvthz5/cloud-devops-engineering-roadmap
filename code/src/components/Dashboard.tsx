@@ -71,9 +71,9 @@ export function Dashboard({
       : catalog.collections.filter((c) => c.id === activeCollectionId);
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-10 py-7 space-y-8">
+    <div className="w-full px-3.5 sm:px-6 lg:px-10 py-5 sm:py-7 space-y-6 sm:space-y-8">
       {/* Clean White ERP Executive Header */}
-      <section className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <section className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-6 lg:p-8 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-blue-50 border border-blue-100 text-blue-700 text-xs font-semibold">
@@ -115,8 +115,8 @@ export function Dashboard({
         </div>
 
         {/* ERP KPI Strip */}
-        <div className="mt-6 pt-6 border-t border-slate-100 grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-4 flex items-center gap-3.5">
+        <div className="mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5 sm:p-4 flex items-center gap-3 sm:gap-3.5 col-span-2 sm:col-span-1">
             <div className="w-10 h-10 rounded-lg bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 shrink-0">
               <FileText className="w-5 h-5" />
             </div>
@@ -128,7 +128,7 @@ export function Dashboard({
             </div>
           </div>
 
-          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-4 flex items-center gap-3.5">
+          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5 sm:p-4 flex items-center gap-3 sm:gap-3.5 col-span-2 sm:col-span-1">
             <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
@@ -140,7 +140,7 @@ export function Dashboard({
             </div>
           </div>
 
-          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-4 flex items-center gap-3.5">
+          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5 sm:p-4 flex items-center gap-3 sm:gap-3.5 col-span-2 sm:col-span-1">
             <div className="w-10 h-10 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center text-violet-600 shrink-0">
               <ClipboardCheck className="w-5 h-5" />
             </div>
@@ -152,7 +152,7 @@ export function Dashboard({
             </div>
           </div>
 
-          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-4 flex items-center gap-3.5">
+          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5 sm:p-4 flex items-center gap-3 sm:gap-3.5 col-span-2 sm:col-span-1">
             <div className="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
               <CheckCircle2 className="w-5 h-5" />
             </div>
@@ -165,7 +165,7 @@ export function Dashboard({
             </div>
           </div>
 
-          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-4 flex items-center gap-3.5">
+          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-3.5 sm:p-4 flex items-center gap-3 sm:gap-3.5 col-span-2 sm:col-span-1">
             <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
               <Bookmark className="w-5 h-5" />
             </div>

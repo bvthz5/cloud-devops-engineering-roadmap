@@ -147,9 +147,9 @@ export function TopicOverview({
   }
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-10 py-7 space-y-6">
+    <div className="w-full px-3.5 sm:px-6 lg:px-10 py-5 sm:py-7 space-y-5 sm:space-y-6">
       {/* Topic Header */}
-      <header className="rounded-2xl bg-white border border-slate-200 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <header className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
           <div className="space-y-1.5">
             <div className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
@@ -297,7 +297,7 @@ export function TopicOverview({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-10 sm:pl-0">
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-10 sm:pl-0 w-full sm:w-auto">
                   {(mod.mcqCount || 0) > 0 && (
                     <button
                       type="button"

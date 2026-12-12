@@ -204,9 +204,9 @@ export function QuizRunner({
 
       {/* MODE 1: AUTHENTIC EXAM SIMULATOR */}
       {viewMode === 'exam' && !submitted && currentItem && (
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_280px] gap-5 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_280px] gap-4 sm:gap-5 items-start">
           {/* Active Question Card */}
-          <div className="rounded-2xl bg-white border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden">
+          <div className="rounded-2xl bg-white border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden min-w-0">
             {/* Progress Strip */}
             <div className="h-1.5 w-full bg-slate-100">
               <div
@@ -215,7 +215,7 @@ export function QuizRunner({
               />
             </div>
 
-            <div className="p-6 sm:p-8 space-y-6">
+            <div className="p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
               {/* Top Question Meta */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -248,7 +248,7 @@ export function QuizRunner({
               </div>
 
               {/* Prompt */}
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 leading-relaxed">
+              <h3 className="text-base sm:text-lg lg:text-xl font-bold text-slate-900 leading-relaxed break-words">
                 <MarkdownContent markdown={currentItem.question} inline />
               </h3>
 
@@ -380,7 +380,7 @@ export function QuizRunner({
               </span>
             </div>
 
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 xl:grid-cols-5 gap-2">
               {mcqs.map((q, idx) => {
                 const cid = `${moduleId}::${q.id}`;
                 const isAnswered = Boolean(mcqChoices[cid]);
@@ -485,18 +485,18 @@ export function QuizRunner({
               </button>
             </div>
 
-            <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-3 gap-4 text-center">
-              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
-                <div className="text-xs font-medium text-emerald-700">Correct</div>
-                <div className="text-xl font-bold text-emerald-800 tabular-nums">{stats.correct}</div>
+            <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-3 gap-2 sm:gap-4 text-center">
+              <div className="p-2.5 sm:p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
+                <div className="text-[11px] sm:text-xs font-medium text-emerald-700">Correct</div>
+                <div className="text-lg sm:text-xl font-bold text-emerald-800 tabular-nums">{stats.correct}</div>
               </div>
-              <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200/70">
-                <div className="text-xs font-medium text-rose-700">Incorrect</div>
-                <div className="text-xl font-bold text-rose-800 tabular-nums">{stats.incorrect}</div>
+              <div className="p-2.5 sm:p-3 rounded-xl bg-rose-50/70 border border-rose-200/70">
+                <div className="text-[11px] sm:text-xs font-medium text-rose-700">Incorrect</div>
+                <div className="text-lg sm:text-xl font-bold text-rose-800 tabular-nums">{stats.incorrect}</div>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-medium text-slate-600">Unanswered</div>
-                <div className="text-xl font-bold text-slate-800 tabular-nums">{stats.unanswered}</div>
+              <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="text-[11px] sm:text-xs font-medium text-slate-600">Skipped</div>
+                <div className="text-lg sm:text-xl font-bold text-slate-800 tabular-nums">{stats.unanswered}</div>
               </div>
             </div>
           </div>

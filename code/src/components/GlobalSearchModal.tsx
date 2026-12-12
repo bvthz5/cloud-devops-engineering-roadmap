@@ -85,7 +85,7 @@ export function GlobalSearchModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[8vh] px-4 bg-slate-900/25 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-3 sm:pt-[8vh] px-3 sm:px-4 bg-slate-900/25 backdrop-blur-xs"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -124,7 +124,7 @@ export function GlobalSearchModal({
           </button>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100">
+        <div className="max-h-[74dvh] sm:max-h-[60vh] overflow-y-auto divide-y divide-slate-100">
           {loading && (
             <div className="p-8 flex items-center justify-center gap-2 text-sm text-slate-500">
               <Loader2 className="w-4 h-4 animate-spin text-blue-600" />

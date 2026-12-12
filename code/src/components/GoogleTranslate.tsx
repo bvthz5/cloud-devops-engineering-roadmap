@@ -66,12 +66,12 @@ export function GoogleTranslate() {
 
   return (
     <div
-      className="notranslate flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 hover:border-slate-300 transition-colors shrink-0"
+      className="notranslate flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 hover:border-slate-300 transition-colors shrink-0 min-h-[34px]"
       translate="no"
       title="Translate page language"
     >
       <Languages className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-      <div id="google_translate_element" className="gt-widget-host min-w-[96px]" />
+      <div id="google_translate_element" className="gt-widget-host min-w-[74px] sm:min-w-[96px]" />
     </div>
   );
 }

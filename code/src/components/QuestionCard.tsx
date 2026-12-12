@@ -75,7 +75,7 @@ export function QuestionCard({
   return (
     <article
       id={`q-${item.id}`}
-      className={`rounded-2xl border transition-all bg-white ${
+      className={`rounded-2xl border transition-all bg-white min-w-0 ${
         highlighted
           ? 'border-blue-500 ring-2 ring-blue-500/20 shadow-md'
           : isMastered
@@ -84,7 +84,7 @@ export function QuestionCard({
       }`}
     >
       {/* Question Header */}
-      <div className="p-6 sm:p-7">
+      <div className="p-4 sm:p-6 lg:p-7">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="notranslate px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 font-mono" translate="no">
@@ -138,7 +138,7 @@ export function QuestionCard({
         </div>
 
         {/* Question Prompt */}
-        <h3 className="text-lg sm:text-[19px] font-bold text-slate-900 leading-snug tracking-[-0.01em]">
+        <h3 className="text-base sm:text-lg lg:text-[19px] font-bold text-slate-900 leading-snug tracking-[-0.01em] break-words">
           <MarkdownContent markdown={item.question} inline />
         </h3>
 
@@ -213,7 +213,7 @@ export function QuestionCard({
 
       {/* Answer / Explanation */}
       {showAnswer && item.answerMarkdown && (
-        <div className="px-6 sm:px-7 pb-7 pt-5 border-t border-slate-100 bg-[#fcfdfe] rounded-b-2xl">
+        <div className="px-4 sm:px-6 lg:px-7 pb-5 sm:pb-7 pt-4 sm:pt-5 border-t border-slate-100 bg-[#fcfdfe] rounded-b-2xl min-w-0">
           {isMcq && item.correctOption && (
             <div className="mb-2 text-xs font-bold text-emerald-700 uppercase tracking-wide">
               Correct Answer: Option {item.correctOption}
