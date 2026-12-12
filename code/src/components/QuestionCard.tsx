@@ -87,7 +87,7 @@ export function QuestionCard({
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 font-mono">
+            <span className="notranslate px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 font-mono" translate="no">
               {item.number}
             </span>
             <span
@@ -130,7 +130,9 @@ export function QuestionCard({
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isMastered ? 'Completed' : 'Mark Done'}</span>
+              <span key={isMastered ? 'done' : 'mark'} className="hidden sm:inline">
+                {isMastered ? 'Completed' : 'Mark Done'}
+              </span>
             </button>
           </div>
         </div>
@@ -166,7 +168,8 @@ export function QuestionCard({
                   className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition-all flex items-start gap-3 cursor-pointer ${optionStyle}`}
                 >
                   <span
-                    className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${
+                    translate="no"
+                    className={`notranslate w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${
                       revealState && isCorrect
                         ? 'bg-emerald-600 text-white'
                         : revealState && isSelected && !isCorrect
@@ -203,7 +206,7 @@ export function QuestionCard({
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
           >
             {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{revealed ? 'Hide Answer' : 'Reveal Answer'}</span>
+            <span key={revealed ? 'hide' : 'reveal'}>{revealed ? 'Hide Answer' : 'Reveal Answer'}</span>
           </button>
         </div>
       )}

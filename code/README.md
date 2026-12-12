@@ -27,6 +27,7 @@ npm run preview
   - Global `Ctrl+K` / `Cmd+K` search across all prepared questions
   - Difficulty, status, and keyword filters
   - Mastery & review flagging persisted in `localStorage`
+  - Built-in Google Website Translator (all supported languages loaded dynamically, with `notranslate` protection on code blocks and CLI commands)
   - Clean pure-white ERP study workspace with syntax-highlighted code blocks and copy buttons
 - `dist/` — Self-contained static output ready for GitHub Pages, Netlify, Vercel, Cloudflare Pages, or any static file server.
 

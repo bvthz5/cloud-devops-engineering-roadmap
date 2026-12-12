@@ -14,6 +14,7 @@ import { Dashboard } from './components/Dashboard';
 import { TopicOverview } from './components/TopicOverview';
 import { ModuleViewer } from './components/ModuleViewer';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
+import { GoogleTranslate } from './components/GoogleTranslate';
 
 type RouteState =
   | { view: 'home' }
@@ -288,6 +289,8 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <GoogleTranslate />
+
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
@@ -295,7 +298,7 @@ export function App() {
             >
               <Search className="w-3.5 h-3.5 text-slate-400" />
               <span className="hidden sm:inline">Search...</span>
-              <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] rounded bg-white border border-slate-200 text-slate-500 font-mono">
+              <kbd className="notranslate hidden md:inline-block px-1.5 py-0.5 text-[10px] rounded bg-white border border-slate-200 text-slate-500 font-mono" translate="no">
                 Ctrl K
               </kbd>
             </button>
@@ -311,7 +314,16 @@ export function App() {
         </header>
 
         {/* Main Workspace */}
-        <main className="flex-1">
+        <main
+          key={
+            route.view === 'home'
+              ? 'home'
+              : route.view === 'topic'
+              ? `topic-${route.collectionId}-${route.topicId}`
+              : `mod-${route.moduleId}`
+          }
+          className="flex-1"
+        >
           {route.view === 'home' ? (
             <Dashboard
               catalog={catalog}

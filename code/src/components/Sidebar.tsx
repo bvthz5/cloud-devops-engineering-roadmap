@@ -135,7 +135,7 @@ export function Sidebar({
           <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-xs shrink-0">
             <GraduationCap className="w-4 h-4" />
           </div>
-          <div>
+          <div className="notranslate" translate="no">
             <div className="text-sm font-bold text-slate-900 leading-tight group-hover:text-blue-600 transition-colors">
               PrepStudio
             </div>

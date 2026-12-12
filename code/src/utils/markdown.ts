@@ -84,7 +84,7 @@ markedInstance.use({
       }
       const encoded = encodeURIComponent(text);
       return `
-    <div class="code-block-wrapper">
+    <div class="code-block-wrapper notranslate" translate="no">
       <div class="code-block-header">
         <span>${escapeHtml(cleanLang || 'code')}</span>
         <button type="button" class="code-copy-btn" data-copy-code="${encoded}">Copy</button>
@@ -92,6 +92,9 @@ markedInstance.use({
       <pre><code class="hljs ${validLang ? `language-${escapeHtml(validLang)}` : ''}">${highlighted}</code></pre>
     </div>
   `;
+    },
+    codespan({ text }: Tokens.Codespan): string {
+      return `<code class="notranslate" translate="no">${escapeHtml(text)}</code>`;
     },
     link(this: Renderer, { href, title, tokens }: Tokens.Link): string {
       const body = this.parser.parseInline(tokens);

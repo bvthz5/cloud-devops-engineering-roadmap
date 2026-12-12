@@ -179,7 +179,7 @@ export function ModuleViewer({
                 }`}
               >
                 <Brain className="w-3.5 h-3.5" />
-                {moduleData.kind === 'mcq' ? 'Interactive Quiz' : 'Flashcard Recall'}
+                <span key={moduleData.kind}>{moduleData.kind === 'mcq' ? 'Interactive Quiz' : 'Flashcard Recall'}</span>
               </button>
             </div>
 
@@ -190,7 +190,7 @@ export function ModuleViewer({
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
               >
                 {forceRevealAll ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                {forceRevealAll ? 'Hide All' : 'Reveal All'}
+                <span key={forceRevealAll ? 'ha' : 'ra'}>{forceRevealAll ? 'Hide All' : 'Reveal All'}</span>
               </button>
             )}
 

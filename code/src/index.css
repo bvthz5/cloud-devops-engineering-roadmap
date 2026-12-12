@@ -242,6 +242,59 @@
   background: #94a3b8;
 }
 
+/* Google Website Translator — Seamless White ERP Styling */
+body {
+  top: 0 !important;
+  position: static !important;
+}
+
+.goog-te-banner-frame,
+.goog-te-banner-frame.skiptranslate,
+iframe.goog-te-banner-frame,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf,
+#goog-gt-tt,
+.goog-te-balloon-frame {
+  display: none !important;
+  visibility: hidden !important;
+}
+
+.goog-text-highlight {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.gt-widget-host .goog-te-gadget {
+  font-family: 'Inter', sans-serif !important;
+  font-size: 0 !important;
+  line-height: 1 !important;
+  color: transparent !important;
+  margin: 0 !important;
+}
+
+.gt-widget-host .goog-te-gadget > span,
+.gt-widget-host .goog-logo-link {
+  display: none !important;
+}
+
+.gt-widget-host .goog-te-combo {
+  font-family: 'Inter', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #334155 !important;
+  background-color: transparent !important;
+  border: none !important;
+  outline: none !important;
+  margin: 0 !important;
+  padding: 1px 2px !important;
+  max-width: 138px;
+  cursor: pointer;
+}
+
+.gt-widget-host .goog-te-combo:focus {
+  color: #0f172a !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

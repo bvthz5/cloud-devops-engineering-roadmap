@@ -43,6 +43,7 @@ export function MarkdownContent({ markdown, inline = false, className = '' }: Ma
   if (inline) {
     return (
       <span
+        key={html}
         className={className}
         dangerouslySetInnerHTML={{ __html: html }}
       />
@@ -51,6 +52,7 @@ export function MarkdownContent({ markdown, inline = false, className = '' }: Ma
 
   return (
     <div
+      key={html}
       ref={containerRef}
       className={`prose-qa ${className}`}
       dangerouslySetInnerHTML={{ __html: html }}
