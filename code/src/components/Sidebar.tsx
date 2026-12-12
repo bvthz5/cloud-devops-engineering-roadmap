@@ -231,7 +231,7 @@ export function Sidebar({
                       <TopicIcon icon={topic.icon} />
                       <span className="truncate flex-1">{topic.title}</span>
                       <span className="text-[11px] text-slate-400 tabular-nums shrink-0 font-normal">
-                        {topic.questionCount}
+                        {topic.questionCount + (topic.noteCount || 0)}
                       </span>
                     </button>
 

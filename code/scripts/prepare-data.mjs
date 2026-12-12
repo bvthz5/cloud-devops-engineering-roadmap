@@ -89,8 +89,14 @@ function cleanAnswerBody(body) {
   return cleaned;
 }
 
+function cleanNoteBody(rawMd) {
+  let md = stripTrailingNavTable(stripHtmlWrappers(rawMd));
+  // Strip top # Title if it just repeats the lesson heading
+  md = md.replace(/^\s*#\s+.+\n+/, '').trim();
+  return md;
+}
+
 function parseMcqBlock(body, initialQuestion) {
-  // Match either `- [x] A) text`, `- [ ] A) text`, or `- **A)** text`
   const checkboxRegex = /^-\s+\[([ xX])\]\s+(?:\*\*)?([A-D])[\)\.]?(?:\*\*)?\s+(.+)$/gm;
   const boldOptionRegex = /^-\s+\*\*([A-D])\)\*\*\s+(.+)$/gm;
 
@@ -118,7 +124,6 @@ function parseMcqBlock(body, initialQuestion) {
 
   if (options.length < 2) return null;
 
-  // If question heading was generic (like "Question 1"), extract prompt text before the first option
   let resolvedQuestion = initialQuestion;
   if (firstOptionIdx > 0 && (!resolvedQuestion || /^Question\s+\d+$/i.test(resolvedQuestion))) {
     const promptBeforeOptions = body.slice(0, firstOptionIdx).trim();
@@ -133,7 +138,8 @@ function parseMcqBlock(body, initialQuestion) {
   const detailsMatch = body.match(/<details>[\s\S]*?<\/details>/i);
   if (detailsMatch) {
     const detailsText = detailsMatch[0];
-    const ansMatch = detailsText.match(/\*\*(?:Correct\s+)?Answer:\s*([A-D])\b[^*]*\*\*/i) ||
+    const ansMatch =
+      detailsText.match(/\*\*(?:Correct\s+)?Answer:\s*([A-D])\b[^*]*\*\*/i) ||
       detailsText.match(/(?:Correct\s+)?Answer:\s*\*\*([A-D])\b/i);
     if (ansMatch && !correctOption) correctOption = ansMatch[1].toUpperCase();
     explanationMarkdown = detailsText
@@ -143,7 +149,6 @@ function parseMcqBlock(body, initialQuestion) {
       .replace(/^\*\*Explanation:\*\*\s*/i, '')
       .trim();
   } else {
-    // Check inline *Explanation: ...* or **Explanation:** ... after options
     const tail = body.slice(firstOptionIdx);
     const expMatch = tail.match(/(?:^|\n)(?:\*\*?Explanation:\*?\*?)\s*([\s\S]+)$/i);
     if (expMatch) {
@@ -221,17 +226,11 @@ function parseMarkdownQA(rawMd, defaultKind = 'qa') {
       continue;
     }
 
-    // Question patterns:
-    // 1) ### Q1. Title  or ### Q1: Title  or ## Q1. Title
     const qHeading = line.match(/^#{2,4}\s+(?:[^\w#*`]*\s*)?(Q\d+)[\.:]?\s+(.+)$/);
-    // 2) ### Question 1  or ### Question 1: Title  or ### 1. Question text (in MCQ/QA files)
     const qWordHeading = line.match(/^#{2,4}\s+(?:[^\w#*`]*\s*)?(Question\s+\d+)(?:[:\.]\s*(.+))?$/i);
     const numHeading = defaultKind === 'mcq' ? line.match(/^###\s+(\d+)\.\s+(.+)$/) : null;
-    // 3) **Q1. Title**
     const qBold = line.match(/^\*\*(Q\d+)[\.:]?\s+(.+?)\*\*\s*$/);
-    // 4) ## Scenario 1: Title or ### Scenario 1: Title or ## 📌 Scenario 1: Title
     const scenHeading = line.match(/^#{2,3}\s+(?:[^\w#*`]*\s*)?(Scenario\s+\d+)[:\.]?\s+(.+)$/i);
-    // 5) Numbered rapid-fire: 1. **Question?**
     const rapidItem =
       (currentSection.toLowerCase().includes('rapid') || currentSubSection.toLowerCase().includes('rapid')) &&
       line.match(/^(\d+)\.\s+\*\*(.+?)\*\*\s*$/);
@@ -370,51 +369,14 @@ function parseReferenceSections(rawMd) {
     }));
 }
 
-function splitLargeModule(items, baseTitle, baseMeta) {
-  const CHUNK_SIZE = 50;
-  if (items.length <= 75) {
-    return [{ title: baseTitle, items, partIndex: 0 }];
-  }
-
-  const chunks = [];
-  let bucket = [];
-  let bucketLabel = '';
-
-  for (const item of items) {
-    if (bucket.length >= CHUNK_SIZE) {
-      chunks.push({
-        title: `${baseTitle} — Part ${chunks.length + 1}${bucketLabel ? `: ${bucketLabel}` : ''}`,
-        items: bucket,
-        partIndex: chunks.length + 1,
-      });
-      bucket = [];
-      bucketLabel = '';
-    }
-    if (!bucketLabel && item.section) {
-      bucketLabel = item.section.replace(/^Chapter\s+\d+\s*[—-]\s*/i, '').slice(0, 40);
-    }
-    bucket.push(item);
-  }
-  if (bucket.length > 0) {
-    chunks.push({
-      title: `${baseTitle} — Part ${chunks.length + 1}${bucketLabel ? `: ${bucketLabel}` : ''}`,
-      items: bucket,
-      partIndex: chunks.length + 1,
-    });
-  }
-  return chunks.map((c, idx) => ({ ...c, subtitle: `${baseMeta} • Part ${idx + 1} of ${chunks.length}` }));
-}
-
 function cleanReadmeOverview(rawMd) {
   let md = stripHtmlWrappers(rawMd);
-  // Remove shields.io badge lines and top title heading
   md = md
     .split('\n')
     .filter((line) => !/img\.shields\.io|\[!\[/i.test(line))
     .join('\n')
     .replace(/^\s*#\s+.+\n+/, '')
     .trim();
-  // Convert relative markdown links to plain bold text so broken .md links aren't clickable
   md = md.replace(/\[([^\]]+)\]\(\.\/[^)]+\)/g, '$1');
   return stripTrailingNavTable(md).slice(0, 16000);
 }
@@ -449,46 +411,46 @@ function processMarkdownSource({
 
   if (items.length === 0) return [];
 
-  const parts = splitLargeModule(items, title, topicTitle);
-  const createdModules = [];
+  const rawSlug = `${collectionId}-${topicId}-${slugify(title)}-${shortHash(relPath)}`;
+  const slug = rawSlug.slice(0, 100);
+  const difficulties = Array.from(new Set(items.map((i) => i.difficulty)));
 
-  for (const part of parts) {
-    const rawSlug = `${collectionId}-${topicId}-${slugify(part.title)}-${shortHash(relPath + part.partIndex)}`;
-    const slug = rawSlug.slice(0, 100);
-    const difficulties = Array.from(new Set(part.items.map((i) => i.difficulty)));
+  const modulePayload = {
+    id: slug,
+    slug,
+    title,
+    subtitle: `${topicTitle} • ${items.length} items`,
+    collectionId,
+    topicId,
+    topicTitle,
+    sourcePath: relPath,
+    kind: effectiveKind,
+    introMarkdown: parsed.introMarkdown,
+    items,
+  };
 
-    const modulePayload = {
+  writeModuleFile(slug, modulePayload);
+
+  return [
+    {
       id: slug,
       slug,
-      title: part.title,
-      subtitle: part.subtitle || `${topicTitle} • ${part.items.length} items`,
-      collectionId,
-      topicId,
-      topicTitle,
-      sourcePath: relPath,
-      kind: effectiveKind,
-      introMarkdown: part.partIndex <= 1 ? parsed.introMarkdown : '',
-      items: part.items,
-    };
-
-    writeModuleFile(slug, modulePayload);
-
-    createdModules.push({
-      id: slug,
-      slug,
-      title: part.title,
+      title,
       kind: effectiveKind,
       order,
-      partIndex: part.partIndex,
-      questionCount: part.items.length,
+      partIndex: 0,
+      questionCount: items.length,
+      noteCount: 0,
+      scenarioCount: effectiveKind === 'scenario' ? items.length : 0,
+      mcqCount: items.filter((i) => i.kind === 'mcq').length,
       difficulties,
       sourcePath: relPath,
       dataFile: `data/topics/${slug}.json`,
-      searchEntries: part.items.map((item) => ({
+      searchEntries: items.map((item) => ({
         id: `${slug}::${item.id}`,
         itemId: item.id,
         moduleId: slug,
-        moduleTitle: part.title,
+        moduleTitle: title,
         topicId,
         topicTitle,
         collectionId,
@@ -496,11 +458,217 @@ function processMarkdownSource({
         question: item.question,
         difficulty: item.difficulty,
         kind: item.kind,
+        targetTab: item.kind === 'mcq' ? 'mcq' : 'qa',
       })),
-    });
+    },
+  ];
+}
+
+function processRoadmapSubModule({
+  topicId,
+  topicTitle,
+  subDirPath,
+  order,
+}) {
+  const subName = path.basename(subDirPath);
+  const title = cleanDisplayTitle(subName);
+  const relDir = path.relative(REPO_ROOT, subDirPath).replace(/\\/g, '/');
+
+  const mdFiles = fs
+    .readdirSync(subDirPath, { withFileTypes: true })
+    .filter((f) => f.isFile() && f.name.toLowerCase().endsWith('.md') && f.name.toLowerCase() !== 'readme.md')
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+  if (mdFiles.length === 0) return null;
+
+  const notes = [];
+  const scenarios = [];
+  const qaItems = [];
+  const mcqItems = [];
+
+  for (const entry of mdFiles) {
+    const filePath = path.join(subDirPath, entry.name);
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const relPath = path.relative(REPO_ROOT, filePath).replace(/\\/g, '/');
+    const lower = entry.name.toLowerCase();
+    const docTitle = extractTitle(raw, cleanDisplayTitle(entry.name));
+
+    if (lower.includes('mcq')) {
+      const parsed = parseMarkdownQA(raw, 'mcq');
+      for (const it of parsed.items) {
+        mcqItems.push({
+          ...it,
+          id: `mcq-${mcqItems.length + 1}`,
+          number: `Q${mcqItems.length + 1}`,
+          kind: 'mcq',
+        });
+      }
+      // Fallback if MCQ file only has prompt bullets without options
+      if (parsed.items.length === 0) {
+        const cleaned = cleanNoteBody(raw);
+        if (cleaned.length > 20) {
+          notes.push({
+            id: `note-${notes.length + 1}`,
+            title: docTitle,
+            markdown: cleaned,
+            sourcePath: relPath,
+            category: 'revision',
+          });
+        }
+      }
+    } else if (lower.includes('interview')) {
+      const parsed = parseMarkdownQA(raw, 'qa');
+      for (const it of parsed.items) {
+        qaItems.push({
+          ...it,
+          id: `qa-${qaItems.length + 1}`,
+        });
+      }
+      if (parsed.items.length === 0) {
+        const cleaned = cleanNoteBody(raw);
+        if (cleaned.length > 20) {
+          notes.push({
+            id: `note-${notes.length + 1}`,
+            title: docTitle,
+            markdown: cleaned,
+            sourcePath: relPath,
+            category: 'revision',
+          });
+        }
+      }
+    } else if (lower.includes('scenario') || lower.includes('troubleshoot')) {
+      const cleaned = cleanNoteBody(raw);
+      if (cleaned.length > 20) {
+        scenarios.push({
+          id: `scen-${scenarios.length + 1}`,
+          title: docTitle,
+          markdown: cleaned,
+          sourcePath: relPath,
+          category: lower.includes('troubleshoot') ? 'troubleshooting' : 'scenario',
+        });
+      }
+    } else {
+      const cleaned = cleanNoteBody(raw);
+      if (cleaned.length > 20) {
+        const category = lower.includes('hands-on') || lower.includes('practice')
+          ? 'practice'
+          : lower.includes('revision')
+          ? 'revision'
+          : 'note';
+        notes.push({
+          id: `note-${notes.length + 1}`,
+          title: docTitle,
+          markdown: cleaned,
+          sourcePath: relPath,
+          category,
+        });
+      }
+    }
   }
 
-  return createdModules;
+  if (notes.length === 0 && scenarios.length === 0 && qaItems.length === 0 && mcqItems.length === 0) {
+    return null;
+  }
+
+  const slug = `roadmap-${topicId}-${slugify(subName)}-${shortHash(relDir)}`.slice(0, 100);
+  const difficulties = Array.from(
+    new Set([...qaItems.map((i) => i.difficulty), ...(mcqItems.length ? ['MCQ'] : [])])
+  );
+
+  const payload = {
+    id: slug,
+    slug,
+    title,
+    subtitle: `${topicTitle} • ${notes.length} Study Notes • ${qaItems.length} Q&As • ${mcqItems.length} MCQs`,
+    collectionId: 'roadmap',
+    topicId,
+    topicTitle,
+    sourcePath: relDir,
+    kind: 'study-unit',
+    introMarkdown: '',
+    notes,
+    scenarios,
+    items: qaItems,
+    mcqs: mcqItems,
+  };
+
+  writeModuleFile(slug, payload);
+
+  const searchEntries = [
+    ...notes.map((n, idx) => ({
+      id: `${slug}::${n.id}`,
+      itemId: n.id,
+      moduleId: slug,
+      moduleTitle: title,
+      topicId,
+      topicTitle,
+      collectionId: 'roadmap',
+      number: `Note ${idx + 1}`,
+      question: n.title,
+      difficulty: 'Study Note',
+      kind: 'study-unit',
+      targetTab: 'notes',
+    })),
+    ...scenarios.map((s, idx) => ({
+      id: `${slug}::${s.id}`,
+      itemId: s.id,
+      moduleId: slug,
+      moduleTitle: title,
+      topicId,
+      topicTitle,
+      collectionId: 'roadmap',
+      number: `Case ${idx + 1}`,
+      question: s.title,
+      difficulty: 'Scenario',
+      kind: 'study-unit',
+      targetTab: 'scenarios',
+    })),
+    ...qaItems.map((q) => ({
+      id: `${slug}::${q.id}`,
+      itemId: q.id,
+      moduleId: slug,
+      moduleTitle: title,
+      topicId,
+      topicTitle,
+      collectionId: 'roadmap',
+      number: q.number,
+      question: q.question,
+      difficulty: q.difficulty,
+      kind: q.kind,
+      targetTab: 'qa',
+    })),
+    ...mcqItems.map((m) => ({
+      id: `${slug}::${m.id}`,
+      itemId: m.id,
+      moduleId: slug,
+      moduleTitle: title,
+      topicId,
+      topicTitle,
+      collectionId: 'roadmap',
+      number: m.number,
+      question: m.question,
+      difficulty: 'MCQ',
+      kind: 'mcq',
+      targetTab: 'mcq',
+    })),
+  ];
+
+  return {
+    id: slug,
+    slug,
+    title,
+    kind: 'study-unit',
+    order,
+    partIndex: 0,
+    questionCount: qaItems.length + mcqItems.length,
+    noteCount: notes.length,
+    scenarioCount: scenarios.length,
+    mcqCount: mcqItems.length,
+    difficulties,
+    sourcePath: relDir,
+    dataFile: `data/topics/${slug}.json`,
+    searchEntries,
+  };
 }
 
 function collectFilesRecursive(dir, predicate) {
@@ -519,7 +687,7 @@ function collectFilesRecursive(dir, predicate) {
 }
 
 function main() {
-  console.log('Preparing static Q&A data from repository...');
+  console.log('Preparing complete static study notes, Q&As, and MCQs...');
   ensureCleanDir(TOPICS_DIR);
 
   const collections = [];
@@ -582,6 +750,8 @@ function main() {
           overviewFile,
           moduleCount: modules.length,
           questionCount: modules.reduce((acc, m) => acc + m.questionCount, 0),
+          noteCount: 0,
+          mcqCount: modules.reduce((acc, m) => acc + (m.mcqCount || 0), 0),
           modules,
         });
       }
@@ -595,7 +765,7 @@ function main() {
     topics: coreTopics,
   });
 
-  // 2. 24-Stage Cloud & DevOps Roadmap (01_roadmap)
+  // 2. All 24 Stages of Cloud & DevOps Roadmap (01_roadmap)
   const roadmapRoot = path.join(REPO_ROOT, '01_roadmap');
   const roadmapTopics = [];
   if (fs.existsSync(roadmapRoot)) {
@@ -608,43 +778,54 @@ function main() {
       const stagePath = path.join(roadmapRoot, stage.name);
       const topicId = slugify(stage.name);
       const isStage24 = stage.name.startsWith('24');
-
-      const files = collectFilesRecursive(stagePath, (_full, name) => {
-        const lower = name.toLowerCase();
-        if (!lower.endsWith('.md') || lower === 'readme.md') return false;
-        if (isStage24) return true;
-        return lower.includes('interview') || lower.includes('mcq');
-      });
-
       const modules = [];
-      files.forEach((f, idx) => {
-        const lower = path.basename(f).toLowerCase();
-        const relFromStage = path.relative(stagePath, f).replace(/\\/g, '/');
-        const parentFolder = path.dirname(relFromStage);
-        const parentLabel = parentFolder && parentFolder !== '.' ? cleanDisplayTitle(path.basename(parentFolder)) : '';
 
-        let kind = 'qa';
-        if (lower.includes('mcq')) kind = 'mcq';
-        else if (isStage24 || lower.includes('scenario') || lower.includes('troubleshooting')) kind = 'scenario';
+      if (isStage24) {
+        const files = collectFilesRecursive(stagePath, (_full, name) =>
+          name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
+        );
+        files.forEach((f, idx) => {
+          const relFromStage = path.relative(stagePath, f).replace(/\\/g, '/');
+          const parentFolder = path.dirname(relFromStage);
+          const parentLabel = parentFolder && parentFolder !== '.' ? cleanDisplayTitle(path.basename(parentFolder)) : '';
+          const fileLabel = cleanDisplayTitle(path.basename(f));
+          const modTitle = parentLabel ? `${parentLabel} — ${fileLabel}` : fileLabel;
 
-        const fileLabel = cleanDisplayTitle(path.basename(f));
-        const modTitle = parentLabel ? `${parentLabel} — ${fileLabel}` : fileLabel;
-
-        const mods = processMarkdownSource({
-          collectionId: 'roadmap',
-          topicId,
-          topicTitle: stage.name,
-          filePath: f,
-          moduleTitleOverride: modTitle,
-          kind,
-          order: idx + 1,
+          const mods = processMarkdownSource({
+            collectionId: 'roadmap',
+            topicId,
+            topicTitle: stage.name,
+            filePath: f,
+            moduleTitleOverride: modTitle,
+            kind: 'scenario',
+            order: idx + 1,
+          });
+          for (const m of mods) {
+            searchIndex.push(...m.searchEntries);
+            const { searchEntries: _, ...cleanMod } = m;
+            modules.push(cleanMod);
+          }
         });
-        for (const m of mods) {
-          searchIndex.push(...m.searchEntries);
-          const { searchEntries: _, ...cleanMod } = m;
-          modules.push(cleanMod);
-        }
-      });
+      } else {
+        const subDirs = fs
+          .readdirSync(stagePath, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+        subDirs.forEach((sub, idx) => {
+          const mod = processRoadmapSubModule({
+            topicId,
+            topicTitle: stage.name,
+            subDirPath: path.join(stagePath, sub.name),
+            order: idx + 1,
+          });
+          if (mod) {
+            searchIndex.push(...mod.searchEntries);
+            const { searchEntries: _, ...cleanMod } = mod;
+            modules.push(cleanMod);
+          }
+        });
+      }
 
       if (modules.length > 0) {
         const readmePath = path.join(stagePath, 'README.md');
@@ -662,11 +843,16 @@ function main() {
           title: stage.name,
           description: isStage24
             ? '200 Production incidents, triage drills, and candidate verbal pitches across 20 domains'
-            : `Interview Q&As and interactive MCQ assessments for ${stage.name}`,
+            : `Complete study notes, scenarios, troubleshooting, interview Q&As, and interactive quizzes for ${stage.name}`,
           icon: isStage24 ? 'flame' : 'layers',
           overviewFile,
           moduleCount: modules.length,
           questionCount: modules.reduce((acc, m) => acc + m.questionCount, 0),
+          noteCount: modules.reduce(
+            (acc, m) => acc + (m.noteCount || 0) + (m.kind === 'study-unit' ? m.scenarioCount || 0 : 0),
+            0
+          ),
+          mcqCount: modules.reduce((acc, m) => acc + (m.mcqCount || 0), 0),
           modules,
         });
       }
@@ -675,14 +861,16 @@ function main() {
 
   collections.push({
     id: 'roadmap',
-    title: 'Cloud & DevOps Roadmap',
-    subtitle: 'Technical interview Q&As, interactive MCQs, and Stage 24 production scenarios',
+    title: 'Cloud & DevOps Roadmap (All 24 Stages)',
+    subtitle: 'Full technical study notes, directory/port references, scenarios, interview Q&As, and interactive quizzes',
     topics: roadmapTopics,
   });
 
   const totalTopics = collections.reduce((a, c) => a + c.topics.length, 0);
   const totalModules = collections.reduce((a, c) => a + c.topics.reduce((b, t) => b + t.modules.length, 0), 0);
   const totalQuestions = collections.reduce((a, c) => a + c.topics.reduce((b, t) => b + t.questionCount, 0), 0);
+  const totalNotes = collections.reduce((a, c) => a + c.topics.reduce((b, t) => b + (t.noteCount || 0), 0), 0);
+  const totalMcqs = collections.reduce((a, c) => a + c.topics.reduce((b, t) => b + (t.mcqCount || 0), 0), 0);
 
   const catalog = {
     generatedAt: new Date().toISOString(),
@@ -691,6 +879,8 @@ function main() {
       topics: totalTopics,
       modules: totalModules,
       questions: totalQuestions,
+      notes: totalNotes,
+      mcqs: totalMcqs,
     },
     collections,
   };
@@ -698,7 +888,9 @@ function main() {
   fs.writeFileSync(path.join(OUT_DIR, 'catalog.json'), JSON.stringify(catalog), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'search-index.json'), JSON.stringify(searchIndex), 'utf8');
 
-  console.log(`Prepared ${totalQuestions} items across ${totalModules} modules (${totalTopics} topics).`);
+  console.log(
+    `Prepared ${totalNotes} detailed study note files + ${totalQuestions} Q&As/MCQs (${totalMcqs} quizzes) across ${totalModules} modules (${totalTopics} topics).`
+  );
 }
 
 main();

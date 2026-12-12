@@ -12,6 +12,8 @@ import {
   Clock,
   BookOpen,
   Award,
+  FileText,
+  ClipboardCheck,
 } from 'lucide-react';
 import type { Catalog, ModuleSummary, Topic } from '../types';
 
@@ -113,13 +115,25 @@ export function Dashboard({
         </div>
 
         {/* ERP KPI Strip */}
-        <div className="mt-6 pt-6 border-t border-slate-100 grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="mt-6 pt-6 border-t border-slate-100 grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-4 flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-lg bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 shrink-0">
+              <FileText className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-medium text-slate-500">Study Notes</div>
+              <div className="text-xl font-bold text-slate-900 tabular-nums">
+                {(catalog.stats.notes || 0).toLocaleString()}
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-4 flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-slate-500">Question Bank</div>
+              <div className="text-xs font-medium text-slate-500">Q&As & Scenarios</div>
               <div className="text-xl font-bold text-slate-900 tabular-nums">
                 {catalog.stats.questions.toLocaleString()}
               </div>
@@ -127,14 +141,13 @@ export function Dashboard({
           </div>
 
           <div className="rounded-xl bg-slate-50/70 border border-slate-200/80 p-4 flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
-              <Layers className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center text-violet-600 shrink-0">
+              <ClipboardCheck className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs font-medium text-slate-500">Topics / Modules</div>
+              <div className="text-xs font-medium text-slate-500">Exam MCQs</div>
               <div className="text-xl font-bold text-slate-900 tabular-nums">
-                {catalog.stats.topics}{' '}
-                <span className="text-xs font-medium text-slate-400">/ {catalog.stats.modules}</span>
+                {(catalog.stats.mcqs || 0).toLocaleString()}
               </div>
             </div>
           </div>
@@ -237,8 +250,8 @@ export function Dashboard({
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
             {collection.topics.map((topic) => {
-              const mcqCount = topic.modules.filter((m) => m.kind === 'mcq').length;
-              const scenarioCount = topic.modules.filter((m) => m.kind === 'scenario').length;
+              const mcqTotal = topic.mcqCount || 0;
+              const notesTotal = topic.noteCount || 0;
 
               return (
                 <div
@@ -251,10 +264,17 @@ export function Dashboard({
                       <div className="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0">
                         <TopicBadgeIcon icon={topic.icon} />
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100 tabular-nums">
-                          {topic.questionCount} Q&As
-                        </span>
+                      <div className="flex flex-wrap justify-end items-center gap-1.5">
+                        {notesTotal > 0 && (
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-100 tabular-nums">
+                            {notesTotal} Notes
+                          </span>
+                        )}
+                        {topic.questionCount > 0 && (
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100 tabular-nums">
+                            {topic.questionCount} Q&As
+                          </span>
+                        )}
                         <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 tabular-nums">
                           {topic.moduleCount} units
                         </span>
@@ -271,9 +291,13 @@ export function Dashboard({
 
                   <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[11px] font-medium text-slate-400">
-                      {mcqCount > 0 && <span>{mcqCount} quizzes</span>}
-                      {scenarioCount > 0 && <span>{scenarioCount} scenarios</span>}
-                      {mcqCount === 0 && scenarioCount === 0 && <span>Structured Q&A</span>}
+                      {mcqTotal > 0 ? (
+                        <span className="text-violet-600 font-semibold">{mcqTotal} Exam MCQs</span>
+                      ) : notesTotal > 0 ? (
+                        <span>Detailed Study Notes</span>
+                      ) : (
+                        <span>Structured Q&A</span>
+                      )}
                     </div>
                     <button
                       type="button"

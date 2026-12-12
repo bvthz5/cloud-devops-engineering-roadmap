@@ -5,7 +5,11 @@ import type { SearchEntry } from '../types';
 interface GlobalSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectResult: (moduleId: string, itemId: string) => void;
+  onSelectResult: (
+    moduleId: string,
+    itemId: string,
+    targetTab?: 'notes' | 'scenarios' | 'qa' | 'mcq'
+  ) => void;
 }
 
 export function GlobalSearchModal({
@@ -143,7 +147,7 @@ export function GlobalSearchModal({
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  onSelectResult(item.moduleId, item.itemId);
+                  onSelectResult(item.moduleId, item.itemId, item.targetTab);
                   onClose();
                 }}
                 className="w-full text-left px-4 py-3 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer group"

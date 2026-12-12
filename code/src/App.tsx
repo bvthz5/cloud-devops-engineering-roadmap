@@ -44,6 +44,7 @@ export function App() {
   const [catalogError, setCatalogError] = useState('');
   const [route, setRoute] = useState<RouteState>(parseHashRoute);
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
+  const [initialModuleTab, setInitialModuleTab] = useState<'notes' | 'scenarios' | 'qa' | 'mcq' | null>(null);
   const [moduleData, setModuleData] = useState<ModulePayload | null>(null);
   const [moduleLoading, setModuleLoading] = useState(false);
   const [moduleError, setModuleError] = useState('');
@@ -205,11 +206,19 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
-  const navigateToModule = useCallback((moduleId: string, itemId: string | null = null) => {
-    setFocusItemId(itemId);
-    setRoute({ view: 'module', moduleId });
-    window.location.hash = `#/module/${encodeURIComponent(moduleId)}`;
-  }, []);
+  const navigateToModule = useCallback(
+    (
+      moduleId: string,
+      itemId: string | null = null,
+      tab: 'notes' | 'scenarios' | 'qa' | 'mcq' | null = null
+    ) => {
+      setFocusItemId(itemId);
+      setInitialModuleTab(tab);
+      setRoute({ view: 'module', moduleId });
+      window.location.hash = `#/module/${encodeURIComponent(moduleId)}`;
+    },
+    []
+  );
 
   if (catalogError) {
     return (
@@ -398,7 +407,12 @@ export function App() {
                 collectionTitle={currentTopicLookup.collection.title}
                 topic={currentTopicLookup.topic}
                 mastered={mastered}
-                onSelectModule={(id) => navigateToModule(id)}
+                flagged={flagged}
+                mcqChoices={mcqChoices}
+                onSelectModule={(id, tab) => navigateToModule(id, null, tab || null)}
+                onSelectMcqOption={setMcqChoice}
+                onToggleFlagged={toggleFlagged}
+                onResetTopicMcqs={resetModuleMcqs}
               />
             ) : (
               <div className="max-w-xl mx-auto mt-12 p-6 rounded-2xl bg-white border border-rose-200 text-center space-y-3 shadow-xs">
@@ -436,6 +450,7 @@ export function App() {
               prevModule={prevModule}
               nextModule={nextModule}
               focusItemId={focusItemId}
+              initialTab={initialModuleTab}
               mastered={mastered}
               flagged={flagged}
               mcqChoices={mcqChoices}
@@ -452,7 +467,9 @@ export function App() {
       <GlobalSearchModal
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}
-        onSelectResult={(moduleId, itemId) => navigateToModule(moduleId, itemId)}
+        onSelectResult={(moduleId, itemId, targetTab) =>
+          navigateToModule(moduleId, itemId, targetTab || null)
+        }
       />
     </div>
   );

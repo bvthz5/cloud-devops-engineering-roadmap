@@ -1,4 +1,4 @@
-export type ItemKind = 'qa' | 'scenario' | 'mcq' | 'reference';
+export type ItemKind = 'qa' | 'scenario' | 'mcq' | 'reference' | 'study-unit';
 
 export type StudyMode = 'read' | 'practice';
 
@@ -13,10 +13,18 @@ export interface QAItem {
   question: string;
   difficulty: string;
   section: string;
-  kind: ItemKind;
+  kind: 'qa' | 'scenario' | 'mcq' | 'reference';
   answerMarkdown: string;
   options?: McqOption[];
   correctOption?: string;
+}
+
+export interface StudySection {
+  id: string;
+  title: string;
+  markdown: string;
+  sourcePath: string;
+  category: 'note' | 'scenario' | 'troubleshooting' | 'practice' | 'revision';
 }
 
 export interface ModuleSummary {
@@ -27,6 +35,9 @@ export interface ModuleSummary {
   order: number;
   partIndex: number;
   questionCount: number;
+  noteCount?: number;
+  scenarioCount?: number;
+  mcqCount?: number;
   difficulties: string[];
   sourcePath: string;
   dataFile: string;
@@ -43,7 +54,10 @@ export interface ModulePayload {
   sourcePath: string;
   kind: ItemKind;
   introMarkdown: string;
+  notes?: StudySection[];
+  scenarios?: StudySection[];
   items: QAItem[];
+  mcqs?: QAItem[];
 }
 
 export interface Topic {
@@ -54,6 +68,8 @@ export interface Topic {
   overviewFile?: string;
   moduleCount: number;
   questionCount: number;
+  noteCount?: number;
+  mcqCount?: number;
   modules: ModuleSummary[];
 }
 
@@ -71,6 +87,8 @@ export interface Catalog {
     topics: number;
     modules: number;
     questions: number;
+    notes: number;
+    mcqs: number;
   };
   collections: Collection[];
 }
@@ -87,4 +105,5 @@ export interface SearchEntry {
   question: string;
   difficulty: string;
   kind: ItemKind;
+  targetTab?: 'notes' | 'scenarios' | 'qa' | 'mcq';
 }

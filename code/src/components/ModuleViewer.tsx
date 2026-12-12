@@ -4,26 +4,31 @@ import {
   Brain,
   Eye,
   EyeOff,
-  RotateCcw,
   Search,
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
   Bookmark,
-  Sparkles,
   ChevronDown,
   Table2,
   ArrowUp,
+  FileText,
+  Wrench,
+  HelpCircle,
+  ClipboardCheck,
+  Layers,
 } from 'lucide-react';
-import type { ModulePayload, ModuleSummary, StudyMode } from '../types';
+import type { ModulePayload, ModuleSummary, StudyMode, StudySection } from '../types';
 import { QuestionCard } from './QuestionCard';
 import { MarkdownContent } from './MarkdownContent';
+import { QuizRunner } from './QuizRunner';
 
 interface ModuleViewerProps {
   moduleData: ModulePayload;
   prevModule: ModuleSummary | null;
   nextModule: ModuleSummary | null;
   focusItemId: string | null;
+  initialTab?: 'notes' | 'scenarios' | 'qa' | 'mcq' | null;
   mastered: Record<string, boolean>;
   flagged: Record<string, boolean>;
   mcqChoices: Record<string, string>;
@@ -34,11 +39,14 @@ interface ModuleViewerProps {
   onResetModuleMcqs: (moduleId: string) => void;
 }
 
+type ActiveTab = 'notes' | 'scenarios' | 'qa' | 'mcq';
+
 export function ModuleViewer({
   moduleData,
   prevModule,
   nextModule,
   focusItemId,
+  initialTab,
   mastered,
   flagged,
   mcqChoices,
@@ -48,9 +56,31 @@ export function ModuleViewer({
   onSelectMcqOption,
   onResetModuleMcqs,
 }: ModuleViewerProps) {
-  const [studyMode, setStudyMode] = useState<StudyMode>(() =>
-    moduleData.kind === 'mcq' ? 'practice' : 'read'
-  );
+  const notes = moduleData.notes || [];
+  const scenarios = moduleData.scenarios || [];
+  const mcqs = moduleData.mcqs || [];
+  const isStudyUnit = moduleData.kind === 'study-unit';
+
+  const defaultTab = useMemo<ActiveTab>(() => {
+    if (initialTab) {
+      if (initialTab === 'notes' && notes.length > 0) return 'notes';
+      if (initialTab === 'scenarios' && scenarios.length > 0) return 'scenarios';
+      if (initialTab === 'qa' && moduleData.items.length > 0) return 'qa';
+      if (initialTab === 'mcq' && mcqs.length > 0) return 'mcq';
+    }
+    if (isStudyUnit) {
+      if (notes.length > 0) return 'notes';
+      if (moduleData.items.length > 0) return 'qa';
+      if (scenarios.length > 0) return 'scenarios';
+      if (mcqs.length > 0) return 'mcq';
+    }
+    if (moduleData.kind === 'mcq') return 'mcq';
+    return 'qa';
+  }, [initialTab, isStudyUnit, notes.length, scenarios.length, moduleData.items.length, mcqs.length, moduleData.kind]);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>(defaultTab);
+  const [selectedNoteIdx, setSelectedNoteIdx] = useState<number | 'all'>(0);
+  const [studyMode, setStudyMode] = useState<StudyMode>('read');
   const [forceRevealAll, setForceRevealAll] = useState(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unseen' | 'flagged' | 'mastered'>('all');
@@ -65,24 +95,35 @@ export function ModuleViewer({
   }, []);
 
   useEffect(() => {
+    setActiveTab(defaultTab);
+    setSelectedNoteIdx(0);
     setSelectedDifficulty('All');
     setStatusFilter('all');
     setKeyword('');
     setForceRevealAll(false);
     setShowIntro(false);
     setStudyMode(moduleData.kind === 'mcq' ? 'practice' : 'read');
-  }, [moduleData.id, moduleData.kind]);
+  }, [moduleData.id, moduleData.kind, defaultTab]);
 
+  // If searching for a specific note inside a study unit, select that note tab & index
   useEffect(() => {
     if (!focusItemId) return;
+    const noteMatchIdx = notes.findIndex((n) => n.id === focusItemId);
+    if (noteMatchIdx !== -1) {
+      setActiveTab('notes');
+      setSelectedNoteIdx(noteMatchIdx);
+      return;
+    }
+    const scenMatchIdx = scenarios.findIndex((s) => s.id === focusItemId);
+    if (scenMatchIdx !== -1) {
+      setActiveTab('scenarios');
+    }
     const timer = setTimeout(() => {
       const el = document.getElementById(`q-${focusItemId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }, 120);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 140);
     return () => clearTimeout(timer);
-  }, [focusItemId, moduleData.id]);
+  }, [focusItemId, moduleData.id, notes, scenarios]);
 
   const difficulties = useMemo(() => {
     const set = new Set(moduleData.items.map((i) => i.difficulty));
@@ -92,25 +133,13 @@ export function ModuleViewer({
   const moduleStats = useMemo(() => {
     let masteredCount = 0;
     let flaggedCount = 0;
-    let mcqTotal = 0;
-    let mcqAnswered = 0;
-    let mcqCorrect = 0;
-
     for (const item of moduleData.items) {
       const cid = `${moduleData.id}::${item.id}`;
       if (mastered[cid]) masteredCount++;
       if (flagged[cid]) flaggedCount++;
-      if (item.kind === 'mcq' && item.options?.length) {
-        mcqTotal++;
-        const chosen = mcqChoices[cid];
-        if (chosen) {
-          mcqAnswered++;
-          if (chosen === item.correctOption) mcqCorrect++;
-        }
-      }
     }
-    return { masteredCount, flaggedCount, mcqTotal, mcqAnswered, mcqCorrect };
-  }, [moduleData, mastered, flagged, mcqChoices]);
+    return { masteredCount, flaggedCount };
+  }, [moduleData, mastered, flagged]);
 
   const filteredItems = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
@@ -128,10 +157,122 @@ export function ModuleViewer({
     });
   }, [moduleData, selectedDifficulty, statusFilter, keyword, mastered, flagged]);
 
+  const allMcqs = useMemo(() => {
+    if (mcqs.length > 0) return mcqs;
+    if (moduleData.kind === 'mcq') return moduleData.items;
+    return [];
+  }, [mcqs, moduleData]);
+
   const progressPct =
     moduleData.items.length > 0
       ? Math.round((moduleStats.masteredCount / moduleData.items.length) * 100)
       : 0;
+
+  const renderStudySections = (sections: StudySection[], allowSingleSelect: boolean) => {
+    const showSingle = allowSingleSelect && selectedNoteIdx !== 'all' && sections.length > 1;
+    const activeNote = showSingle ? sections[selectedNoteIdx as number] || sections[0] : null;
+
+    return (
+      <div className="space-y-5">
+        {sections.length > 1 && allowSingleSelect && (
+          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-blue-600" />
+                <span>Lessons & Reference Sheets ({sections.length})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedNoteIdx((idx) => (idx === 'all' ? 0 : 'all'))}
+                className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+              >
+                {selectedNoteIdx === 'all' ? 'Focus Single Lesson' : 'View All Combined'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {sections.map((sec, idx) => {
+                const isActive = selectedNoteIdx === idx;
+                return (
+                  <button
+                    key={sec.id}
+                    type="button"
+                    onClick={() => setSelectedNoteIdx(idx)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border text-left ${
+                      isActive
+                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span className="font-mono mr-1.5 opacity-75">{String(idx + 1).padStart(2, '0')}</span>
+                    {sec.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {activeNote ? (
+          <article className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-[0_1px_3px_rgba(15,23,42,0.03)] space-y-5">
+            <div className="pb-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
+                  Lesson {(selectedNoteIdx as number) + 1} of {sections.length}
+                </div>
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+                  {activeNote.title}
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={(selectedNoteIdx as number) <= 0}
+                  onClick={() => setSelectedNoteIdx((i) => Math.max(0, (i as number) - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={(selectedNoteIdx as number) >= sections.length - 1}
+                  onClick={() =>
+                    setSelectedNoteIdx((i) => Math.min(sections.length - 1, (i as number) + 1))
+                  }
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Next
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <MarkdownContent markdown={activeNote.markdown} />
+          </article>
+        ) : (
+          sections.map((sec, idx) => (
+            <article
+              key={sec.id}
+              id={`q-${sec.id}`}
+              className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-[0_1px_3px_rgba(15,23,42,0.03)] space-y-4"
+            >
+              <div className="pb-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
+                    Part {idx + 1}
+                  </span>
+                  <h2 className="text-xl font-bold text-slate-900 mt-0.5">{sec.title}</h2>
+                </div>
+              </div>
+              <MarkdownContent markdown={sec.markdown} />
+            </article>
+          ))
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-10 py-6 space-y-5">
@@ -140,7 +281,10 @@ export function ModuleViewer({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
           <span className="text-xs font-semibold text-blue-600">{moduleData.topicTitle}</span>
           <span className="text-xs font-medium text-slate-400">
-            {moduleData.items.length} Questions
+            {notes.length > 0 && `${notes.length} Study Notes · `}
+            {scenarios.length > 0 && `${scenarios.length} Scenario Guides · `}
+            {moduleData.items.length > 0 && `${moduleData.items.length} Q&As · `}
+            {allMcqs.length > 0 && `${allMcqs.length} MCQs`}
           </span>
         </div>
 
@@ -148,204 +292,283 @@ export function ModuleViewer({
           {moduleData.title}
         </h1>
 
-        {/* Slim Completion Bar */}
-        <div className="mt-4 flex items-center gap-3">
-          <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
-            <div
-              className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
+        {moduleData.items.length > 0 && (
+          <div className="mt-4 flex items-center gap-3">
+            <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <span className="text-xs font-semibold text-slate-600 tabular-nums">
+              {moduleStats.masteredCount} / {moduleData.items.length} completed
+            </span>
           </div>
-          <span className="text-xs font-semibold text-slate-600 tabular-nums">
-            {moduleStats.masteredCount} / {moduleData.items.length} completed
-          </span>
-        </div>
+        )}
 
-        {/* Mode & Action Controls */}
-        <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/70">
-              <button
-                type="button"
-                onClick={() => setStudyMode('read')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                  studyMode === 'read'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                Study Guide
-              </button>
-              <button
-                type="button"
-                onClick={() => setStudyMode('practice')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                  studyMode === 'practice'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <Brain className="w-3.5 h-3.5" />
-                <span key={moduleData.kind}>{moduleData.kind === 'mcq' ? 'Interactive Quiz' : 'Flashcard Recall'}</span>
-              </button>
+        {/* Section Tabs for Study Units (Notes / Scenarios / Q&A / Exam Quiz) */}
+        {(isStudyUnit || allMcqs.length > 0) && (
+          <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {notes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('notes')}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                    activeTab === 'notes'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Study Notes ({notes.length})</span>
+                </button>
+              )}
+
+              {scenarios.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('scenarios')}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                    activeTab === 'scenarios'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <Wrench className="w-3.5 h-3.5" />
+                  <span>Scenarios & Triage ({scenarios.length})</span>
+                </button>
+              )}
+
+              {moduleData.items.length > 0 && moduleData.kind !== 'mcq' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('qa')}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                    activeTab === 'qa'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>Interview Q&A ({moduleData.items.length})</span>
+                </button>
+              )}
+
+              {allMcqs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('mcq')}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                    activeTab === 'mcq'
+                      ? 'bg-violet-600 text-white border-violet-600 shadow-xs'
+                      : 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100'
+                  }`}
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  <span>Exam Quiz ({allMcqs.length})</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Q&A Read / Flashcard Controls when viewing Q&As */}
+        {activeTab === 'qa' && moduleData.items.length > 0 && (
+          <div className="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/70">
+                <button
+                  type="button"
+                  onClick={() => setStudyMode('read')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    studyMode === 'read'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Study Guide
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudyMode('practice')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    studyMode === 'practice'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  <Brain className="w-3.5 h-3.5" />
+                  <span>Flashcard Recall</span>
+                </button>
+              </div>
+
+              {studyMode === 'practice' && (
+                <button
+                  type="button"
+                  onClick={() => setForceRevealAll((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+                >
+                  {forceRevealAll ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  <span key={forceRevealAll ? 'ha' : 'ra'}>
+                    {forceRevealAll ? 'Hide All' : 'Reveal All'}
+                  </span>
+                </button>
+              )}
             </div>
 
-            {studyMode === 'practice' && moduleData.kind !== 'mcq' && (
-              <button
-                type="button"
-                onClick={() => setForceRevealAll((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
-              >
-                {forceRevealAll ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                <span key={forceRevealAll ? 'ha' : 'ra'}>{forceRevealAll ? 'Hide All' : 'Reveal All'}</span>
-              </button>
-            )}
-
-            {moduleStats.mcqTotal > 0 && moduleStats.mcqAnswered > 0 && (
-              <button
-                type="button"
-                onClick={() => onResetModuleMcqs(moduleData.id)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Reset Quiz
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 text-xs font-medium">
-            {moduleStats.mcqTotal > 0 && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-violet-50 text-violet-700 border border-violet-200">
-                <Sparkles className="w-3.5 h-3.5" />
-                Score: {moduleStats.mcqCorrect}/{moduleStats.mcqAnswered || moduleStats.mcqTotal}
+            <div className="flex items-center gap-3 text-xs font-medium">
+              <span className="inline-flex items-center gap-1 text-emerald-700">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {moduleStats.masteredCount} done
               </span>
-            )}
-            <span className="inline-flex items-center gap-1 text-emerald-700">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              {moduleStats.masteredCount} done
-            </span>
-            {moduleStats.flaggedCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-amber-600">
-                <Bookmark className="w-3.5 h-3.5" />
-                {moduleStats.flaggedCount}
-              </span>
-            )}
+              {moduleStats.flaggedCount > 0 && (
+                <span className="inline-flex items-center gap-1 text-amber-600">
+                  <Bookmark className="w-3.5 h-3.5" />
+                  {moduleStats.flaggedCount}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </header>
 
-      {/* Module Classification & Comparison Tables */}
-      {moduleData.introMarkdown && moduleData.introMarkdown.length > 40 && (
-        <div className="rounded-xl bg-white border border-slate-200 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
-          <button
-            type="button"
-            onClick={() => setShowIntro((s) => !s)}
-            className="w-full px-5 py-3.5 flex items-center justify-between text-left text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Table2 className="w-4 h-4 text-blue-600" />
-              Topic Classification & Comparison Tables
-            </span>
-            <ChevronDown
-              className={`w-4 h-4 text-slate-400 transition-transform ${
-                showIntro ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-          {showIntro && (
-            <div className="px-5 pb-5 pt-3 border-t border-slate-100">
-              <MarkdownContent markdown={moduleData.introMarkdown} />
-            </div>
-          )}
-        </div>
+      {/* TAB 1: STUDY NOTES */}
+      {activeTab === 'notes' && notes.length > 0 && renderStudySections(notes, true)}
+
+      {/* TAB 2: SCENARIOS & TROUBLESHOOTING */}
+      {activeTab === 'scenarios' && scenarios.length > 0 && renderStudySections(scenarios, false)}
+
+      {/* TAB 3: AUTHENTIC EXAM QUIZ RUNNER */}
+      {activeTab === 'mcq' && (
+        <QuizRunner
+          title={moduleData.title}
+          mcqs={allMcqs}
+          moduleId={moduleData.id}
+          mcqChoices={mcqChoices}
+          flagged={flagged}
+          onSelectMcqOption={onSelectMcqOption}
+          onToggleFlagged={onToggleFlagged}
+          onResetQuiz={() => onResetModuleMcqs(moduleData.id)}
+        />
       )}
 
-      {/* Clean White Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl p-3 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {difficulties.length > 2 &&
-            difficulties.map((diff) => (
+      {/* TAB 4: INTERVIEW Q&As */}
+      {activeTab === 'qa' && (
+        <>
+          {moduleData.introMarkdown && moduleData.introMarkdown.length > 40 && (
+            <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
               <button
-                key={diff}
                 type="button"
-                onClick={() => setSelectedDifficulty(diff)}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  selectedDifficulty === diff
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
-                }`}
+                onClick={() => setShowIntro((s) => !s)}
+                className="w-full px-5 py-3.5 flex items-center justify-between text-left text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
-                {diff}
+                <span className="inline-flex items-center gap-2">
+                  <Table2 className="w-4 h-4 text-blue-600" />
+                  Topic Classification & Comparison Tables
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-400 transition-transform ${
+                    showIntro ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
-            ))}
+              {showIntro && (
+                <div className="px-6 pb-6 pt-3 border-t border-slate-100">
+                  <MarkdownContent markdown={moduleData.introMarkdown} />
+                </div>
+              )}
+            </div>
+          )}
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-            aria-label="Filter by completion status"
-            className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer"
-          >
-            <option value="all">All ({moduleData.items.length})</option>
-            <option value="unseen">Unseen</option>
-            <option value="flagged">Bookmarked ({moduleStats.flaggedCount})</option>
-            <option value="mastered">Completed ({moduleStats.masteredCount})</option>
-          </select>
-        </div>
+          {moduleData.items.length > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl p-3 shadow-[0_1px_2px_rgba(15,23,42,0.02)]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {difficulties.length > 2 &&
+                  difficulties.map((diff) => (
+                    <button
+                      key={diff}
+                      type="button"
+                      onClick={() => setSelectedDifficulty(diff)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                        selectedDifficulty === diff
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                      }`}
+                    >
+                      {diff}
+                    </button>
+                  ))}
 
-        <div className="relative sm:w-64">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="Filter in this module..."
-            aria-label="Filter in this module"
-            className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-500"
-          />
-        </div>
-      </div>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+                  aria-label="Filter by completion status"
+                  className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer"
+                >
+                  <option value="all">All ({moduleData.items.length})</option>
+                  <option value="unseen">Unseen</option>
+                  <option value="flagged">Bookmarked ({moduleStats.flaggedCount})</option>
+                  <option value="mastered">Completed ({moduleStats.masteredCount})</option>
+                </select>
+              </div>
 
-      {/* Question List */}
-      {filteredItems.length === 0 ? (
-        <div className="rounded-xl bg-white border border-slate-200 p-10 text-center">
-          <p className="text-sm font-medium text-slate-600">
-            No questions match the selected filters.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedDifficulty('All');
-              setStatusFilter('all');
-              setKeyword('');
-            }}
-            className="mt-3 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100 cursor-pointer"
-          >
-            Reset Filters
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {filteredItems.map((item) => {
-            const cid = `${moduleData.id}::${item.id}`;
-            return (
-              <QuestionCard
-                key={cid}
-                item={item}
-                compositeId={cid}
-                studyMode={studyMode}
-                forceRevealAll={forceRevealAll}
-                isMastered={Boolean(mastered[cid])}
-                isFlagged={Boolean(flagged[cid])}
-                selectedMcqOption={mcqChoices[cid]}
-                highlighted={focusItemId === item.id}
-                onToggleMastered={onToggleMastered}
-                onToggleFlagged={onToggleFlagged}
-                onSelectMcqOption={onSelectMcqOption}
-              />
-            );
-          })}
-        </div>
+              <div className="relative sm:w-64">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder="Filter in this module..."
+                  aria-label="Filter in this module"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-500"
+                />
+              </div>
+            </div>
+          )}
+
+          {filteredItems.length === 0 ? (
+            <div className="rounded-xl bg-white border border-slate-200 p-10 text-center">
+              <p className="text-sm font-medium text-slate-600">
+                No questions match the selected filters.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedDifficulty('All');
+                  setStatusFilter('all');
+                  setKeyword('');
+                }}
+                className="mt-3 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100 cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredItems.map((item) => {
+                const cid = `${moduleData.id}::${item.id}`;
+                return (
+                  <QuestionCard
+                    key={cid}
+                    item={item}
+                    compositeId={cid}
+                    studyMode={studyMode}
+                    forceRevealAll={forceRevealAll}
+                    isMastered={Boolean(mastered[cid])}
+                    isFlagged={Boolean(flagged[cid])}
+                    selectedMcqOption={mcqChoices[cid]}
+                    highlighted={focusItemId === item.id}
+                    onToggleMastered={onToggleMastered}
+                    onToggleFlagged={onToggleFlagged}
+                    onSelectMcqOption={onSelectMcqOption}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
       {/* Prev / Next Module Footer */}
