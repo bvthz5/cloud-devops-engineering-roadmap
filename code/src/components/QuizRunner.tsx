@@ -5,16 +5,31 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  XCircle,
   Award,
   RotateCcw,
   Eye,
   ListChecks,
   LayoutGrid,
   Send,
+  ShieldAlert,
+  Sparkles,
+  FileText,
+  Sliders,
+  Play,
+  RefreshCw,
 } from 'lucide-react';
 import type { QAItem } from '../types';
 import { MarkdownContent } from './MarkdownContent';
+import { ExamQuestionBody, CaseStudyPane } from './ExamQuestionBody';
+import {
+  buildExamSlate,
+  detectDifficultyCapabilities,
+  getOrInitAttemptState,
+  gradeExamItem,
+  startNextAttemptState,
+  type ExamAttemptState,
+  type ExamDifficultyChoice,
+} from '../utils/examEngine';
 
 interface QuizRunnerProps {
   title: string;
@@ -34,6 +49,25 @@ function formatSeconds(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function getFormatLabel(q: QAItem): string {
+  if (q.caseStudy) {
+    if (q.questionType === 'multi') return 'Case Study · Multi-Select';
+    if (q.questionType === 'reorder') return 'Case Study · Sequence';
+    if (q.questionType === 'dropdown') return 'Case Study · Config';
+    return 'Case Study';
+  }
+  switch (q.questionType) {
+    case 'multi':
+      return `Multi-Select (${q.selectCount || q.correctOptions?.length || 2})`;
+    case 'reorder':
+      return 'Build List Reorder';
+    case 'dropdown':
+      return 'Active Screen';
+    default:
+      return 'Single Choice';
+  }
+}
+
 export function QuizRunner({
   title,
   mcqs,
@@ -45,83 +79,165 @@ export function QuizRunner({
   onResetQuiz,
   onClose,
 }: QuizRunnerProps) {
+  const capabilities = useMemo(() => detectDifficultyCapabilities(mcqs), [mcqs]);
+
+  const [difficulty, setDifficulty] = useState<ExamDifficultyChoice>(() =>
+    capabilities.hasLevels ? 'hard' : 'all'
+  );
+  const [phase, setPhase] = useState<'welcome' | 'active'>(() =>
+    capabilities.hasLevels ? 'welcome' : 'active'
+  );
   const [viewMode, setViewMode] = useState<'exam' | 'list'>('exam');
   const [currentIdx, setCurrentIdx] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [revealCurrent, setRevealCurrent] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
 
-  // Reset local exam state when switching modules or quiz sets
+  const [attemptState, setAttemptState] = useState<ExamAttemptState>(() =>
+    getOrInitAttemptState(moduleId, capabilities.hasLevels ? 'hard' : 'all')
+  );
+
   useEffect(() => {
+    const defaultDiff: ExamDifficultyChoice = capabilities.hasLevels ? 'hard' : 'all';
+    setDifficulty(defaultDiff);
+    setPhase(capabilities.hasLevels ? 'welcome' : 'active');
+    setAttemptState(getOrInitAttemptState(moduleId, defaultDiff));
     setCurrentIdx(0);
     setSubmitted(false);
     setRevealCurrent(false);
     setElapsedSec(0);
-  }, [moduleId, mcqs.length]);
+  }, [moduleId, mcqs.length, capabilities.hasLevels]);
 
-  // Live exam timer while in active unsubmitted exam
+  const handleSelectDifficulty = (nextDiff: ExamDifficultyChoice) => {
+    if (nextDiff === difficulty) return;
+    onResetQuiz();
+    setDifficulty(nextDiff);
+    setAttemptState(getOrInitAttemptState(moduleId, nextDiff));
+    setCurrentIdx(0);
+    setSubmitted(false);
+    setRevealCurrent(false);
+    setElapsedSec(0);
+  };
+
+  const preparedSlate = useMemo(
+    () => buildExamSlate(mcqs, difficulty, attemptState),
+    [mcqs, difficulty, attemptState]
+  );
+
+  // Live exam timer while active and unsubmitted
   useEffect(() => {
-    if (viewMode !== 'exam' || submitted || mcqs.length === 0) return;
+    if (phase !== 'active' || viewMode !== 'exam' || submitted || preparedSlate.length === 0) {
+      return;
+    }
     const id = setInterval(() => setElapsedSec((t) => t + 1), 1000);
     return () => clearInterval(id);
-  }, [viewMode, submitted, mcqs.length]);
+  }, [phase, viewMode, submitted, preparedSlate.length]);
 
-  const currentItem = mcqs[currentIdx];
+  const currentPrepared = preparedSlate[currentIdx];
+  const currentItem = currentPrepared?.item;
 
-  // Keyboard navigation in Exam Mode (Left/Right arrows, A/B/C/D or 1/2/3/4)
+  // Keyboard navigation in single-choice Exam Mode (Left/Right arrows, A/B/C/D or 1/2/3/4)
   useEffect(() => {
-    if (viewMode !== 'exam' || submitted || !currentItem) return;
+    if (phase !== 'active' || viewMode !== 'exam' || submitted || !currentPrepared) return;
+    const item = currentPrepared.item;
+    const qType = item.questionType || 'single';
+
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
 
       if (e.key === 'ArrowRight') {
-        setCurrentIdx((i) => Math.min(mcqs.length - 1, i + 1));
+        setCurrentIdx((i) => Math.min(preparedSlate.length - 1, i + 1));
         setRevealCurrent(false);
       } else if (e.key === 'ArrowLeft') {
         setCurrentIdx((i) => Math.max(0, i - 1));
         setRevealCurrent(false);
-      } else {
+      } else if (qType === 'single' && !revealCurrent) {
         const keyMap: Record<string, string> = {
           a: 'A', '1': 'A',
           b: 'B', '2': 'B',
           c: 'C', '3': 'C',
           d: 'D', '4': 'D',
         };
-        const optKey = keyMap[e.key.toLowerCase()];
-        if (optKey && currentItem.options?.some((o) => o.key === optKey)) {
-          onSelectMcqOption(`${moduleId}::${currentItem.id}`, optKey);
+        const dispKey = keyMap[e.key.toLowerCase()];
+        const matched = currentPrepared.displayOptions.find((o) => o.displayKey === dispKey);
+        if (matched) {
+          onSelectMcqOption(`${moduleId}::${item.id}`, matched.sourceKey);
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [viewMode, submitted, currentItem, mcqs.length, moduleId, onSelectMcqOption]);
+  }, [phase, viewMode, submitted, currentPrepared, preparedSlate.length, moduleId, revealCurrent, onSelectMcqOption]);
+
+  const slateBreakdown = useMemo(() => {
+    let standalone = 0;
+    let multi = 0;
+    let reorder = 0;
+    let dropdown = 0;
+    const caseIds = new Set<string>();
+    let caseQuestions = 0;
+
+    for (const p of preparedSlate) {
+      const q = p.item;
+      if (q.caseStudy?.id) {
+        caseIds.add(q.caseStudy.id);
+        caseQuestions++;
+      } else {
+        standalone++;
+      }
+      if (q.questionType === 'multi') multi++;
+      else if (q.questionType === 'reorder') reorder++;
+      else if (q.questionType === 'dropdown') dropdown++;
+    }
+
+    return {
+      standalone,
+      multi,
+      reorder,
+      dropdown,
+      caseStudyCount: caseIds.size,
+      caseQuestions,
+    };
+  }, [preparedSlate]);
 
   const stats = useMemo(() => {
     let answered = 0;
     let correct = 0;
     let incorrect = 0;
-    for (const q of mcqs) {
+    for (const p of preparedSlate) {
+      const q = p.item;
       const cid = `${moduleId}::${q.id}`;
-      const chosen = mcqChoices[cid];
-      if (chosen) {
+      const res = gradeExamItem(q, mcqChoices[cid]);
+      if (res.answered) {
         answered++;
-        if (chosen === q.correctOption) correct++;
+        if (res.correct) correct++;
         else incorrect++;
+      } else if (mcqChoices[cid]) {
+        // Partially completed multi/reorder/dropdown counts toward in-progress if needed,
+        // wait until full completion for answered counter
       }
     }
-    const unanswered = mcqs.length - answered;
-    const scorePct = mcqs.length > 0 ? Math.round((correct / mcqs.length) * 100) : 0;
-    return { answered, correct, incorrect, unanswered, scorePct };
-  }, [mcqs, moduleId, mcqChoices]);
+    const total = preparedSlate.length;
+    const unanswered = total - answered;
+    const scorePct = total > 0 ? Math.round((correct / total) * 100) : 0;
+    const scaledScore = total > 0 ? Math.round((correct / total) * 1000) : 0;
+    return { total, answered, correct, incorrect, unanswered, scorePct, scaledScore };
+  }, [preparedSlate, moduleId, mcqChoices]);
 
   const handleRetake = () => {
     onResetQuiz();
+    const nextAttempt = startNextAttemptState(
+      moduleId,
+      difficulty,
+      preparedSlate.map((p) => p.item)
+    );
+    setAttemptState(nextAttempt);
     setSubmitted(false);
     setRevealCurrent(false);
     setCurrentIdx(0);
     setElapsedSec(0);
+    setPhase('active');
   };
 
   if (mcqs.length === 0) {
@@ -134,61 +250,119 @@ export function QuizRunner({
 
   return (
     <div className="space-y-5">
-      {/* Exam Control Bar */}
+      {/* Top Exam Control Bar */}
       <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/70">
-            <button
-              type="button"
-              onClick={() => setViewMode('exam')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'exam'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              Exam Simulator
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              <ListChecks className="w-3.5 h-3.5" />
-              All Questions ({mcqs.length})
-            </button>
-          </div>
+          {capabilities.hasLevels && (
+            <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/80">
+              <button
+                type="button"
+                onClick={() => handleSelectDifficulty('easy')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  difficulty === 'easy'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Easy Mode ({capabilities.easyCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectDifficulty('hard')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  difficulty === 'hard'
+                    ? 'bg-rose-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ShieldAlert className="w-3.5 h-3.5" />
+                Hard Mode ({capabilities.hardCount})
+              </button>
+            </div>
+          )}
 
-          <span className="text-xs font-medium text-slate-500 hidden sm:inline">
-            {title}
-          </span>
+          {phase === 'active' && (
+            <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/70">
+              <button
+                type="button"
+                onClick={() => setViewMode('exam')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  viewMode === 'exam'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                Exam Simulator
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  viewMode === 'list'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <ListChecks className="w-3.5 h-3.5" />
+                All Questions ({preparedSlate.length})
+              </button>
+            </div>
+          )}
+
+          {!capabilities.hasLevels && (
+            <span className="text-xs font-medium text-slate-500 hidden sm:inline">
+              {title}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {viewMode === 'exam' && (
-            <div className="notranslate inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono font-semibold text-slate-700" translate="no">
+          {capabilities.hasLevels && (
+            <span className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 tabular-nums">
+              Attempt #{attemptState.attemptNumber}
+            </span>
+          )}
+
+          {phase === 'active' && viewMode === 'exam' && (
+            <div
+              className="notranslate inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono font-semibold text-slate-700"
+              translate="no"
+            >
               <Clock className="w-3.5 h-3.5 text-blue-600" />
               <span>{formatSeconds(elapsedSec)}</span>
             </div>
           )}
 
-          <span className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 tabular-nums">
-            {stats.answered} / {mcqs.length} Answered
-          </span>
+          {phase === 'active' && (
+            <span className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 tabular-nums">
+              {stats.answered} / {stats.total} Answered
+            </span>
+          )}
 
-          <button
-            type="button"
-            onClick={handleRetake}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            Reset
-          </button>
+          {phase === 'active' && (
+            <button
+              type="button"
+              onClick={handleRetake}
+              title="Generate a fresh attempt with rotated question styles & shuffled choices"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              New Pattern
+            </button>
+          )}
+
+          {capabilities.hasLevels && phase === 'active' && (
+            <button
+              type="button"
+              onClick={() => setPhase('welcome')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              Briefing
+            </button>
+          )}
 
           {onClose && (
             <button
@@ -202,25 +376,140 @@ export function QuizRunner({
         </div>
       </div>
 
+      {/* PEARSON VUE STYLE EXAM WELCOME / BRIEFING SCREEN */}
+      {phase === 'welcome' && (
+        <div className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 lg:p-10 shadow-xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+            <div>
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider mb-2 bg-slate-100 text-slate-700">
+                {difficulty === 'hard' ? 'Hard Mode · Real Exam Simulation' : 'Easy Mode · Fundamentals Drill'}
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900">
+                Welcome! Ready for {difficulty === 'hard' ? 'Hard Exam Simulation' : 'Easy Knowledge Check'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                Anti-memorization active: every new attempt rotates unseen questions, flips question formats, and permutes every option & dropdown order.
+              </p>
+            </div>
+            <span className="self-start sm:self-center px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold tabular-nums shrink-0">
+              Attempt #{attemptState.attemptNumber}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3.5">
+              <Clock className="w-5 h-5 text-slate-600 shrink-0" />
+              <div>
+                <div className="text-xs text-slate-500">Recommended Exam Time</div>
+                <div className="font-bold text-rose-700">
+                  {difficulty === 'hard' ? '60 minutes' : '30 minutes'}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3.5">
+              <ListChecks className="w-5 h-5 text-slate-600 shrink-0" />
+              <div>
+                <div className="text-xs text-slate-500">Total Exam Questions</div>
+                <div className="font-bold text-rose-700 tabular-nums">{preparedSlate.length}</div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3.5">
+              <Award className="w-5 h-5 text-slate-600 shrink-0" />
+              <div>
+                <div className="text-xs text-slate-500">Minimum Score Required to Pass</div>
+                <div className="font-bold text-rose-700 tabular-nums">700 / 1000 (70%)</div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3.5">
+              <FileText className="w-5 h-5 text-slate-600 shrink-0" />
+              <div>
+                <div className="text-xs text-slate-500">Standalone Questions</div>
+                <div className="font-bold text-slate-900 tabular-nums">
+                  {slateBreakdown.standalone}{' '}
+                  <span className="text-xs font-normal text-slate-500">
+                    ({slateBreakdown.multi} Multi-Select)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3.5">
+              <LayoutGrid className="w-5 h-5 text-slate-600 shrink-0" />
+              <div>
+                <div className="text-xs text-slate-500">Split-Pane Case Studies</div>
+                <div className="font-bold text-slate-900 tabular-nums">
+                  {slateBreakdown.caseStudyCount}{' '}
+                  <span className="text-xs font-normal text-slate-500">
+                    ({slateBreakdown.caseQuestions} linked questions)
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3.5">
+              <Sliders className="w-5 h-5 text-slate-600 shrink-0" />
+              <div>
+                <div className="text-xs text-slate-500">Interactive Labs (Sequence & Config)</div>
+                <div className="font-bold text-slate-900 tabular-nums">
+                  {slateBreakdown.reorder + slateBreakdown.dropdown}{' '}
+                  <span className="text-xs font-normal text-slate-500">
+                    ({slateBreakdown.reorder} Reorder · {slateBreakdown.dropdown} Active Screen)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-slate-500">
+              Total Bank Pool: <strong>{mcqs.length}</strong> items ({capabilities.easyCount} Easy ·{' '}
+              {capabilities.hardCount} Hard). Retaking after submission pulls fresh unseen items/variants.
+            </div>
+            <button
+              type="button"
+              onClick={() => setPhase('active')}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-xs cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              Start {difficulty === 'hard' ? 'Hard' : 'Easy'} Exam (Attempt #{attemptState.attemptNumber})
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* MODE 1: AUTHENTIC EXAM SIMULATOR */}
-      {viewMode === 'exam' && !submitted && currentItem && (
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_280px] gap-4 sm:gap-5 items-start">
+      {phase === 'active' && viewMode === 'exam' && !submitted && currentItem && (
+        <div
+          className={`grid grid-cols-1 gap-4 sm:gap-5 items-start ${
+            currentItem.caseStudy
+              ? 'xl:grid-cols-[1.05fr_0.95fr]'
+              : 'xl:grid-cols-[1fr_280px]'
+          }`}
+        >
           {/* Active Question Card */}
           <div className="rounded-2xl bg-white border border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden min-w-0">
-            {/* Progress Strip */}
             <div className="h-1.5 w-full bg-slate-100">
               <div
                 className="h-full bg-blue-600 transition-all duration-300"
-                style={{ width: `${((currentIdx + 1) / mcqs.length) * 100}%` }}
+                style={{ width: `${((currentIdx + 1) / preparedSlate.length) * 100}%` }}
               />
             </div>
 
-            <div className="p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6">
-              {/* Top Question Meta */}
+            <div className="p-4 sm:p-6 lg:p-7 space-y-5">
+              {/* Top Meta */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="notranslate px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 font-mono" translate="no">
-                    Question {currentIdx + 1} of {mcqs.length}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="notranslate px-2.5 py-1 rounded-md text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100 font-mono"
+                    translate="no"
+                  >
+                    Question {currentIdx + 1} of {preparedSlate.length}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                    {getFormatLabel(currentItem)}
                   </span>
                   {currentItem.section && (
                     <span className="text-xs text-slate-400">{currentItem.section}</span>
@@ -228,6 +517,17 @@ export function QuizRunner({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {mcqChoices[`${moduleId}::${currentItem.id}`] && !revealCurrent && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectMcqOption(`${moduleId}::${currentItem.id}`, '')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-600 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Reset Answer
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => onToggleFlagged(`${moduleId}::${currentItem.id}`)}
@@ -242,78 +542,50 @@ export function QuizRunner({
                         flagged[`${moduleId}::${currentItem.id}`] ? 'fill-current' : ''
                       }`}
                     />
-                    <span>Flag for Review</span>
+                    <span>Review later</span>
                   </button>
                 </div>
               </div>
 
               {/* Prompt */}
-              <h3 className="text-base sm:text-lg lg:text-xl font-bold text-slate-900 leading-relaxed break-words">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed break-words">
                 <MarkdownContent markdown={currentItem.question} inline />
               </h3>
 
-              {/* Options */}
-              <div className="space-y-3">
-                {currentItem.options?.map((opt) => {
-                  const cid = `${moduleId}::${currentItem.id}`;
-                  const isSelected = mcqChoices[cid] === opt.key;
-                  const isCorrect = currentItem.correctOption === opt.key;
+              {/* Interactive Body (Single / Multi / Reorder / Dropdown) */}
+              <ExamQuestionBody
+                prepared={currentPrepared}
+                rawChoice={mcqChoices[`${moduleId}::${currentItem.id}`]}
+                revealResult={revealCurrent}
+                onChangeChoice={(val) => onSelectMcqOption(`${moduleId}::${currentItem.id}`, val)}
+              />
 
-                  let cardClass =
-                    'border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50/30 text-slate-800';
-                  let keyClass = 'bg-slate-100 text-slate-700 border border-slate-200';
-
-                  if (revealCurrent) {
-                    if (isCorrect) {
-                      cardClass = 'border-emerald-400 bg-emerald-50/70 text-slate-900';
-                      keyClass = 'bg-emerald-600 text-white border-emerald-600';
-                    } else if (isSelected && !isCorrect) {
-                      cardClass = 'border-rose-400 bg-rose-50/70 text-slate-900';
-                      keyClass = 'bg-rose-600 text-white border-rose-600';
-                    }
-                  } else if (isSelected) {
-                    cardClass = 'border-blue-600 bg-blue-50/60 text-slate-900 ring-1 ring-blue-600/20';
-                    keyClass = 'bg-blue-600 text-white border-blue-600';
-                  }
-
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => onSelectMcqOption(cid, opt.key)}
-                      className={`w-full text-left px-4 py-3.5 rounded-xl border text-[15px] transition-all flex items-start gap-3.5 cursor-pointer ${cardClass}`}
-                    >
-                      <span
-                        translate="no"
-                        className={`notranslate w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 transition-colors ${keyClass}`}
-                      >
-                        {opt.key}
-                      </span>
-                      <span className="flex-1 leading-relaxed">
-                        <MarkdownContent markdown={opt.text} inline />
-                      </span>
-                      {revealCurrent && isCorrect && (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                      )}
-                      {revealCurrent && isSelected && !isCorrect && (
-                        <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Optional Check Answer Reveal */}
-              {revealCurrent && currentItem.answerMarkdown && (
+              {/* Check Answer Reveal */}
+              {revealCurrent && (
                 <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                    Correct Answer: Option {currentItem.correctOption}
-                  </div>
-                  <MarkdownContent markdown={currentItem.answerMarkdown} />
+                  {(() => {
+                    const grade = gradeExamItem(
+                      currentItem,
+                      mcqChoices[`${moduleId}::${currentItem.id}`]
+                    );
+                    return (
+                      <div
+                        className={`text-xs font-bold uppercase tracking-wider ${
+                          grade.correct ? 'text-emerald-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {grade.correct ? 'Correct' : 'Incorrect / Incomplete'} · Correct Answer:{' '}
+                        {grade.expectedText}
+                      </div>
+                    );
+                  })()}
+                  {currentItem.answerMarkdown && (
+                    <MarkdownContent markdown={currentItem.answerMarkdown} />
+                  )}
                 </div>
               )}
 
-              {/* Footer Controls */}
+              {/* Footer Nav */}
               <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <button
@@ -326,7 +598,7 @@ export function QuizRunner({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-semibold text-slate-700 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <ChevronLeft className="w-4 h-4" />
-                    Previous
+                    Back
                   </button>
 
                   <button
@@ -335,23 +607,21 @@ export function QuizRunner({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    <span key={revealCurrent ? 'hide' : 'chk'}>
-                      {revealCurrent ? 'Hide Explanation' : 'Check Answer'}
-                    </span>
+                    <span>{revealCurrent ? 'Hide Explanation' : 'Check Answer'}</span>
                   </button>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  {currentIdx < mcqs.length - 1 ? (
+                  {currentIdx < preparedSlate.length - 1 ? (
                     <button
                       type="button"
                       onClick={() => {
-                        setCurrentIdx((i) => Math.min(mcqs.length - 1, i + 1));
+                        setCurrentIdx((i) => Math.min(preparedSlate.length - 1, i + 1));
                         setRevealCurrent(false);
                       }}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer shadow-xs"
                     >
-                      Next Question
+                      Next
                       <ChevronRight className="w-4 h-4" />
                     </button>
                   ) : (
@@ -366,111 +636,162 @@ export function QuizRunner({
                   )}
                 </div>
               </div>
+
+              {/* Compact palette below question when Split-Pane Case Study occupies right column */}
+              {currentItem.caseStudy && (
+                <div className="pt-4 border-t border-slate-100 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span className="font-bold uppercase tracking-wider">Question Navigator</span>
+                    <button
+                      type="button"
+                      onClick={() => setSubmitted(true)}
+                      className="font-semibold text-slate-800 hover:text-blue-700 cursor-pointer"
+                    >
+                      Finish &amp; Grade Exam →
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {preparedSlate.map((p, idx) => {
+                      const cid = `${moduleId}::${p.item.id}`;
+                      const isDone = gradeExamItem(p.item, mcqChoices[cid]).answered;
+                      const isFlagged = Boolean(flagged[cid]);
+                      const isActive = idx === currentIdx;
+                      return (
+                        <button
+                          key={cid}
+                          type="button"
+                          onClick={() => {
+                            setCurrentIdx(idx);
+                            setRevealCurrent(false);
+                          }}
+                          className={`relative w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer tabular-nums border ${
+                            isActive
+                              ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-700'
+                              : isDone
+                              ? 'bg-blue-600 border-blue-600 text-white'
+                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          {idx + 1}
+                          {isFlagged && (
+                            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Right Question Palette Sidebar */}
-          <aside className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-            <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Question Navigator
-              </h4>
-              <span className="text-[11px] font-medium text-slate-400">
-                Keys: A-D / ← →
-              </span>
-            </div>
-
-            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 xl:grid-cols-5 gap-2">
-              {mcqs.map((q, idx) => {
-                const cid = `${moduleId}::${q.id}`;
-                const isAnswered = Boolean(mcqChoices[cid]);
-                const isFlagged = Boolean(flagged[cid]);
-                const isActive = idx === currentIdx;
-
-                return (
-                  <button
-                    key={cid}
-                    type="button"
-                    onClick={() => {
-                      setCurrentIdx(idx);
-                      setRevealCurrent(false);
-                    }}
-                    className={`relative h-9 rounded-lg text-xs font-bold transition-all cursor-pointer tabular-nums border ${
-                      isActive
-                        ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-700'
-                        : isAnswered
-                        ? 'bg-blue-600 border-blue-600 text-white'
-                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {idx + 1}
-                    {isFlagged && (
-                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-white" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-blue-600 inline-block" />
-                <span>Answered ({stats.answered})</span>
+          {/* RIGHT PANE: Either Split-Pane Case Study OR Standalone Question Navigator */}
+          {currentItem.caseStudy ? (
+            <CaseStudyPane caseStudy={currentItem.caseStudy} />
+          ) : (
+            <aside className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Question Navigator
+                </h4>
+                <span className="text-[11px] font-medium text-slate-400">
+                  {(currentItem.questionType || 'single') === 'single' ? 'Keys: A-D / ← →' : '← →'}
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block" />
-                <span>Remaining ({stats.unanswered})</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-amber-500 inline-block" />
-                <span>Flagged for review</span>
-              </div>
-            </div>
 
-            <button
-              type="button"
-              onClick={() => setSubmitted(true)}
-              className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Finish & Grade Exam
-            </button>
-          </aside>
+              <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 xl:grid-cols-5 gap-2">
+                {preparedSlate.map((p, idx) => {
+                  const cid = `${moduleId}::${p.item.id}`;
+                  const isDone = gradeExamItem(p.item, mcqChoices[cid]).answered;
+                  const isFlagged = Boolean(flagged[cid]);
+                  const isActive = idx === currentIdx;
+
+                  return (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => {
+                        setCurrentIdx(idx);
+                        setRevealCurrent(false);
+                      }}
+                      className={`relative h-9 rounded-lg text-xs font-bold transition-all cursor-pointer tabular-nums border ${
+                        isActive
+                          ? 'ring-2 ring-blue-600 border-blue-600 bg-blue-50 text-blue-700'
+                          : isDone
+                          ? 'bg-blue-600 border-blue-600 text-white'
+                          : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {idx + 1}
+                      {isFlagged && (
+                        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-white" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded bg-blue-600 inline-block" />
+                  <span>Answered ({stats.answered})</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block" />
+                  <span>Remaining ({stats.unanswered})</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-amber-500 inline-block" />
+                  <span>Review later</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSubmitted(true)}
+                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Finish & Grade Exam
+              </button>
+            </aside>
+          )}
         </div>
       )}
 
       {/* MODE 2: OFFICIAL SCORECARD + FULL REVIEW */}
-      {viewMode === 'exam' && submitted && (
+      {phase === 'active' && viewMode === 'exam' && submitted && (
         <div className="space-y-6">
           <div className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
               <div className="flex items-center gap-4">
                 <div
                   className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${
-                    stats.scorePct >= 70
+                    stats.scaledScore >= 700
                       ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
-                      : 'bg-amber-50 text-amber-600 border border-amber-200'
+                      : 'bg-rose-50 text-rose-600 border border-rose-200'
                   }`}
                 >
                   <Award className="w-7 h-7" />
                 </div>
                 <div>
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Assessment Result
+                    Microsoft-Style Scaled Score (Min Passing: 700)
                   </div>
                   <h3 className="text-2xl font-bold text-slate-900 mt-0.5">
-                    Score: {stats.scorePct}%{' '}
+                    {stats.scaledScore} / 1000 ({stats.scorePct}%){' '}
                     <span
                       className={`text-sm font-semibold ml-2 px-2.5 py-0.5 rounded-full ${
-                        stats.scorePct >= 70
+                        stats.scaledScore >= 700
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
                       }`}
                     >
-                      {stats.scorePct >= 70 ? 'Passed' : 'Needs Review'}
+                      {stats.scaledScore >= 700 ? 'PASS' : 'FAIL — Needs Review'}
                     </span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    Completed in {formatSeconds(elapsedSec)} • {stats.correct} correct out of {mcqs.length} questions
+                    Attempt #{attemptState.attemptNumber} • Completed in {formatSeconds(elapsedSec)} •{' '}
+                    {stats.correct} correct out of {stats.total} questions
                   </p>
                 </div>
               </div>
@@ -481,61 +802,72 @@ export function QuizRunner({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-4 h-4" />
-                Retake Exam
+                Retake with New Pattern (Attempt #{attemptState.attemptNumber + 1})
               </button>
             </div>
 
             <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-3 gap-2 sm:gap-4 text-center">
               <div className="p-2.5 sm:p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/70">
                 <div className="text-[11px] sm:text-xs font-medium text-emerald-700">Correct</div>
-                <div className="text-lg sm:text-xl font-bold text-emerald-800 tabular-nums">{stats.correct}</div>
+                <div className="text-lg sm:text-xl font-bold text-emerald-800 tabular-nums">
+                  {stats.correct}
+                </div>
               </div>
               <div className="p-2.5 sm:p-3 rounded-xl bg-rose-50/70 border border-rose-200/70">
                 <div className="text-[11px] sm:text-xs font-medium text-rose-700">Incorrect</div>
-                <div className="text-lg sm:text-xl font-bold text-rose-800 tabular-nums">{stats.incorrect}</div>
+                <div className="text-lg sm:text-xl font-bold text-rose-800 tabular-nums">
+                  {stats.incorrect}
+                </div>
               </div>
               <div className="p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-[11px] sm:text-xs font-medium text-slate-600">Skipped</div>
-                <div className="text-lg sm:text-xl font-bold text-slate-800 tabular-nums">{stats.unanswered}</div>
+                <div className="text-[11px] sm:text-xs font-medium text-slate-600">Skipped / Partial</div>
+                <div className="text-lg sm:text-xl font-bold text-slate-800 tabular-nums">
+                  {stats.unanswered}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Full Answer Key & Explanations Review */}
+          {/* Full Review */}
           <div className="space-y-4">
             <h4 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
               Detailed Question Review
             </h4>
-            {mcqs.map((q, idx) => {
+            {preparedSlate.map((p, idx) => {
+              const q = p.item;
               const cid = `${moduleId}::${q.id}`;
-              const chosen = mcqChoices[cid];
-              const isCorrect = chosen === q.correctOption;
+              const grade = gradeExamItem(q, mcqChoices[cid]);
 
               return (
                 <div
                   key={cid}
                   className={`rounded-2xl bg-white border p-6 space-y-4 ${
-                    isCorrect
+                    grade.correct
                       ? 'border-emerald-200'
-                      : chosen
+                      : grade.answered
                       ? 'border-rose-200'
                       : 'border-slate-200'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold font-mono text-slate-500">
-                      Question {idx + 1}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold font-mono text-slate-500">
+                        Question {idx + 1}
+                      </span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                        {getFormatLabel(q)}
+                      </span>
+                    </div>
                     <span
                       className={`text-xs font-semibold px-2.5 py-0.5 rounded-md ${
-                        isCorrect
+                        grade.correct
                           ? 'bg-emerald-50 text-emerald-700'
-                          : chosen
+                          : grade.answered
                           ? 'bg-rose-50 text-rose-700'
                           : 'bg-slate-100 text-slate-600'
                       }`}
                     >
-                      {isCorrect ? 'Correct' : chosen ? `Wrong (Selected ${chosen})` : 'Skipped'}
+                      {grade.correct ? 'Correct' : grade.answered ? 'Incorrect' : 'Skipped / Incomplete'}
                     </span>
                   </div>
 
@@ -543,29 +875,18 @@ export function QuizRunner({
                     <MarkdownContent markdown={q.question} inline />
                   </h5>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {q.options?.map((opt) => {
-                      const right = opt.key === q.correctOption;
-                      const pickedWrong = opt.key === chosen && !right;
-                      return (
-                        <div
-                          key={opt.key}
-                          className={`px-3.5 py-2.5 rounded-xl border text-xs flex items-start gap-2.5 ${
-                            right
-                              ? 'border-emerald-300 bg-emerald-50/70 text-slate-900 font-medium'
-                              : pickedWrong
-                              ? 'border-rose-300 bg-rose-50/70 text-slate-900'
-                              : 'border-slate-100 bg-slate-50/50 text-slate-600'
-                          }`}
-                        >
-                          <span className="font-bold font-mono">{opt.key})</span>
-                          <span className="flex-1">
-                            <MarkdownContent markdown={opt.text} inline />
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <ExamQuestionBody
+                    prepared={p}
+                    rawChoice={mcqChoices[cid]}
+                    revealResult={true}
+                    onChangeChoice={() => {}}
+                  />
+
+                  {!grade.correct && (
+                    <div className="text-xs font-bold text-emerald-700">
+                      Expected: {grade.expectedText}
+                    </div>
+                  )}
 
                   {q.answerMarkdown && (
                     <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-sm">
@@ -579,72 +900,94 @@ export function QuizRunner({
         </div>
       )}
 
-      {/* MODE 3: ALL-IN-ONE LIST MODE */}
-      {viewMode === 'list' && (
+      {/* MODE 3: ALL-IN-ONE LIST STUDY MODE */}
+      {phase === 'active' && viewMode === 'list' && (
         <div className="space-y-4">
-          {mcqs.map((q, idx) => {
+          {preparedSlate.map((p, idx) => {
+            const q = p.item;
             const cid = `${moduleId}::${q.id}`;
-            const chosen = mcqChoices[cid];
-            const hasAnswered = Boolean(chosen);
+            const grade = gradeExamItem(q, mcqChoices[cid]);
+            const showAnswer = grade.answered;
+
             return (
               <article
                 key={cid}
                 id={`q-${q.id}`}
                 className="rounded-2xl bg-white border border-slate-200 p-6 space-y-4"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="notranslate px-2.5 py-0.5 rounded-md text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200 font-mono" translate="no">
-                    Q{idx + 1}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onToggleFlagged(cid)}
-                    className={`p-1.5 rounded-lg border text-xs cursor-pointer ${
-                      flagged[cid]
-                        ? 'bg-amber-50 border-amber-200 text-amber-600'
-                        : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700'
-                    }`}
-                  >
-                    <Bookmark className={`w-4 h-4 ${flagged[cid] ? 'fill-current' : ''}`} />
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="notranslate px-2.5 py-0.5 rounded-md text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200 font-mono"
+                      translate="no"
+                    >
+                      Q{idx + 1}
+                    </span>
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                      {getFormatLabel(q)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {mcqChoices[cid] && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectMcqOption(cid, '')}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onToggleFlagged(cid)}
+                      className={`p-1.5 rounded-lg border text-xs cursor-pointer ${
+                        flagged[cid]
+                          ? 'bg-amber-50 border-amber-200 text-amber-600'
+                          : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700'
+                      }`}
+                    >
+                      <Bookmark className={`w-4 h-4 ${flagged[cid] ? 'fill-current' : ''}`} />
+                    </button>
+                  </div>
                 </div>
+
+                {q.caseStudy && (
+                  <details className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                    <summary className="text-xs font-bold text-blue-700 cursor-pointer">
+                      Expand Case Study Brief: {q.caseStudy.title}
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      {q.caseStudy.sections.map((sec) => (
+                        <div key={sec.id}>
+                          <div className="text-xs font-bold text-slate-800">{sec.title}</div>
+                          <MarkdownContent markdown={sec.markdown} />
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
 
                 <h3 className="text-lg font-bold text-slate-900">
                   <MarkdownContent markdown={q.question} inline />
                 </h3>
 
-                <div className="space-y-2">
-                  {q.options?.map((opt) => {
-                    const isSelected = chosen === opt.key;
-                    const isCorrect = q.correctOption === opt.key;
-                    let cls =
-                      'border-slate-200 bg-slate-50/50 hover:border-blue-400 hover:bg-blue-50/40 text-slate-800';
-                    if (hasAnswered) {
-                      if (isCorrect) cls = 'border-emerald-300 bg-emerald-50/70 text-slate-900';
-                      else if (isSelected) cls = 'border-rose-300 bg-rose-50/70 text-slate-900';
-                    }
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => onSelectMcqOption(cid, opt.key)}
-                        className={`w-full text-left px-4 py-3 rounded-xl border text-sm flex items-start gap-3 cursor-pointer ${cls}`}
-                      >
-                        <span className="font-bold font-mono">{opt.key})</span>
-                        <span className="flex-1">
-                          <MarkdownContent markdown={opt.text} inline />
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <ExamQuestionBody
+                  prepared={p}
+                  rawChoice={mcqChoices[cid]}
+                  revealResult={showAnswer}
+                  onChangeChoice={(val) => onSelectMcqOption(cid, val)}
+                />
 
-                {hasAnswered && q.answerMarkdown && (
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-xs font-bold text-emerald-700 mb-1">
-                      Correct Answer: Option {q.correctOption}
+                {showAnswer && (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>
+                        {grade.correct ? 'Correct! ' : 'Incorrect · '}
+                        Expected: {grade.expectedText}
+                      </span>
                     </div>
-                    <MarkdownContent markdown={q.answerMarkdown} />
+                    {q.answerMarkdown && <MarkdownContent markdown={q.answerMarkdown} />}
                   </div>
                 )}
               </article>

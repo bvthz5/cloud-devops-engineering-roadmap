@@ -1,0 +1,406 @@
+import type { QAItem } from '../types';
+
+export type ExamDifficultyChoice = 'all' | 'easy' | 'hard';
+
+export interface DisplayOption {
+  displayKey: string;
+  sourceKey: string;
+  text: string;
+}
+
+export interface PreparedExamQuestion {
+  item: QAItem;
+  displayOptions: DisplayOption[];
+  shuffledActions: { id: string; text: string }[];
+  shuffledSlots: { id: string; label?: string; options: string[]; correct: string }[];
+}
+
+export interface ExamAttemptState {
+  attemptNumber: number;
+  seed: number;
+  recentIds: string[];
+  lastServedIds: string[];
+  lastVariantByGroup: Record<string, string>;
+  lastCaseStudyIds: string[];
+}
+
+const ATTEMPT_STORAGE_KEY = 'prepstudio_exam_attempts_v1';
+
+function readAllAttempts(): Record<string, ExamAttemptState> {
+  try {
+    const raw = localStorage.getItem(ATTEMPT_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, ExamAttemptState>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeAllAttempts(map: Record<string, ExamAttemptState>) {
+  try {
+    localStorage.setItem(ATTEMPT_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function attemptKey(moduleId: string, difficulty: ExamDifficultyChoice): string {
+  return `${moduleId}::${difficulty}`;
+}
+
+export function getOrInitAttemptState(
+  moduleId: string,
+  difficulty: ExamDifficultyChoice
+): ExamAttemptState {
+  const map = readAllAttempts();
+  const key = attemptKey(moduleId, difficulty);
+  if (map[key]) return map[key];
+  const initial: ExamAttemptState = {
+    attemptNumber: 1,
+    seed: Math.floor(Math.random() * 1_000_000_000) + 1,
+    recentIds: [],
+    lastServedIds: [],
+    lastVariantByGroup: {},
+    lastCaseStudyIds: [],
+  };
+  map[key] = initial;
+  writeAllAttempts(map);
+  return initial;
+}
+
+export function startNextAttemptState(
+  moduleId: string,
+  difficulty: ExamDifficultyChoice,
+  justServed: QAItem[]
+): ExamAttemptState {
+  const map = readAllAttempts();
+  const key = attemptKey(moduleId, difficulty);
+  const prev = map[key] || getOrInitAttemptState(moduleId, difficulty);
+
+  const servedIds = justServed.map((q) => q.id);
+  const nextVariants = { ...prev.lastVariantByGroup };
+  const csSet = new Set<string>();
+  for (const q of justServed) {
+    if (q.variantGroup) nextVariants[q.variantGroup] = q.id;
+    if (q.caseStudy?.id) csSet.add(q.caseStudy.id);
+  }
+
+  const mergedRecent = Array.from(new Set([...servedIds, ...prev.recentIds])).slice(0, 90);
+  const next: ExamAttemptState = {
+    attemptNumber: prev.attemptNumber + 1,
+    seed: ((prev.seed * 1664525 + 1013904223) >>> 0) ^ (Date.now() & 0xfffffff),
+    recentIds: mergedRecent,
+    lastServedIds: servedIds,
+    lastVariantByGroup: nextVariants,
+    lastCaseStudyIds: Array.from(csSet),
+  };
+
+  map[key] = next;
+  writeAllAttempts(map);
+  return next;
+}
+
+export function createSeededRng(seed: number): () => number {
+  let state = seed >>> 0 || 1;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function shuffleWithRng<T>(arr: readonly T[], rng: () => number): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+function hashString(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function detectDifficultyCapabilities(mcqs: QAItem[]): {
+  hasLevels: boolean;
+  easyCount: number;
+  hardCount: number;
+} {
+  let easyCount = 0;
+  let hardCount = 0;
+  for (const q of mcqs) {
+    if (q.difficultyLevel === 'easy') easyCount++;
+    else if (q.difficultyLevel === 'hard') hardCount++;
+  }
+  return {
+    hasLevels: easyCount > 0 && hardCount > 0,
+    easyCount,
+    hardCount,
+  };
+}
+
+/**
+ * Selects a rotated exam slate for the active difficulty & attempt so retakes
+ * prioritize unseen questions, rotate variantGroups into different question styles,
+ * and select different split-pane Case Studies when available.
+ */
+export function buildExamSlate(
+  allMcqs: QAItem[],
+  difficulty: ExamDifficultyChoice,
+  attempt: ExamAttemptState
+): PreparedExamQuestion[] {
+  const filtered =
+    difficulty === 'all'
+      ? allMcqs
+      : allMcqs.filter((q) => (q.difficultyLevel || 'hard') === difficulty);
+
+  const hasVariantOrMultiFormat = filtered.some(
+    (q) => q.variantGroup || q.caseStudy || q.questionType === 'reorder' || q.questionType === 'dropdown' || q.questionType === 'multi'
+  );
+
+  // Preserve default behavior for standard single-mode roadmap quizzes
+  if (!hasVariantOrMultiFormat && difficulty === 'all') {
+    return filtered.map((item) => ({
+      item,
+      displayOptions: (item.options || []).map((o) => ({
+        displayKey: o.key,
+        sourceKey: o.key,
+        text: o.text,
+      })),
+      shuffledActions: item.reorderConfig?.actions || [],
+      shuffledSlots: item.dropdownConfig?.slots || [],
+    }));
+  }
+
+  const rng = createSeededRng(attempt.seed);
+  const recentSet = new Set(attempt.recentIds);
+  const lastSet = new Set(attempt.lastServedIds);
+  const lastCsSet = new Set(attempt.lastCaseStudyIds);
+
+  // 1. Resolve variantGroups: only 1 representative variant per variantGroup per attempt,
+  // avoiding the previously served variant whenever alternates exist!
+  const variantGroups = new Map<string, QAItem[]>();
+  const nonGrouped: QAItem[] = [];
+  for (const q of filtered) {
+    if (q.variantGroup) {
+      const list = variantGroups.get(q.variantGroup) || [];
+      list.push(q);
+      variantGroups.set(q.variantGroup, list);
+    } else {
+      nonGrouped.push(q);
+    }
+  }
+
+  const variantWinners: QAItem[] = [];
+  for (const [vg, list] of variantGroups.entries()) {
+    const prevId = attempt.lastVariantByGroup[vg];
+    const alt = list.filter((q) => q.id !== prevId);
+    const pool = alt.length > 0 ? alt : list;
+    const picked = pool[Math.floor(rng() * pool.length)];
+    variantWinners.push(picked);
+  }
+
+  const candidates = [...nonGrouped, ...variantWinners];
+
+  // 2. Partition Case Studies vs Standalone items
+  const caseStudyBuckets = new Map<string, QAItem[]>();
+  const standalonePool: QAItem[] = [];
+  for (const q of candidates) {
+    if (q.caseStudy?.id) {
+      const list = caseStudyBuckets.get(q.caseStudy.id) || [];
+      list.push(q);
+      caseStudyBuckets.set(q.caseStudy.id, list);
+    } else {
+      standalonePool.push(q);
+    }
+  }
+
+  // Pick 1–2 Case Studies in Hard mode (prefer unseen case studies from last attempt)
+  const csIds = Array.from(caseStudyBuckets.keys());
+  const freshCs = shuffleWithRng(
+    csIds.filter((id) => !lastCsSet.has(id)),
+    rng
+  );
+  const oldCs = shuffleWithRng(
+    csIds.filter((id) => lastCsSet.has(id)),
+    rng
+  );
+  const orderedCsIds = [...freshCs, ...oldCs];
+
+  const selectedCaseStudies =
+    difficulty === 'hard'
+      ? orderedCsIds.slice(0, Math.min(2, orderedCsIds.length))
+      : orderedCsIds.slice(0, Math.min(1, orderedCsIds.length));
+
+  const csQuestions: QAItem[] = [];
+  for (const csId of selectedCaseStudies) {
+    const qs = caseStudyBuckets.get(csId) || [];
+    csQuestions.push(...qs);
+  }
+
+  // 3. Prioritize unseen standalone items -> not-in-lastAttempt -> remaining
+  const tier1 = shuffleWithRng(
+    standalonePool.filter((q) => !recentSet.has(q.id)),
+    rng
+  );
+  const tier2 = shuffleWithRng(
+    standalonePool.filter((q) => recentSet.has(q.id) && !lastSet.has(q.id)),
+    rng
+  );
+  const tier3 = shuffleWithRng(
+    standalonePool.filter((q) => lastSet.has(q.id)),
+    rng
+  );
+
+  // Hard slate target = ~24 items (Case Study + balanced multi-format mix); Easy slate target = ~25 items
+  const targetTotal = Math.min(
+    difficulty === 'hard' ? 24 : 25,
+    csQuestions.length + tier1.length + tier2.length + tier3.length
+  );
+
+  // Guarantee variety of Hard formats (`reorder`, `dropdown`, `multi`, `single`) when Hard mode is chosen
+  const needStandalone = Math.max(0, targetTotal - csQuestions.length);
+  const orderedStandalone = [...tier1, ...tier2, ...tier3];
+
+  let pickedStandalone: QAItem[] = [];
+  if (difficulty === 'hard' && orderedStandalone.length > needStandalone) {
+    const reorders = orderedStandalone.filter((q) => q.questionType === 'reorder').slice(0, 4);
+    const dropdowns = orderedStandalone.filter((q) => q.questionType === 'dropdown').slice(0, 4);
+    const multis = orderedStandalone.filter((q) => q.questionType === 'multi').slice(0, 4);
+    const chosenIds = new Set([...reorders, ...dropdowns, ...multis].map((q) => q.id));
+    const singles = orderedStandalone.filter((q) => !chosenIds.has(q.id));
+    pickedStandalone = [...reorders, ...dropdowns, ...multis, ...singles].slice(0, needStandalone);
+    pickedStandalone = shuffleWithRng(pickedStandalone, rng);
+  } else {
+    pickedStandalone = orderedStandalone.slice(0, needStandalone);
+  }
+
+  // Keep standalone questions first, then Case Studies at the end (just like real Pearson VUE exams!)
+  const finalItems = [...pickedStandalone, ...csQuestions];
+
+  return finalItems.map((item) => {
+    const itemRng = createSeededRng(attempt.seed ^ hashString(item.id));
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const rawOpts = item.options || [];
+    const shuffledOpts = shuffleWithRng(rawOpts, itemRng);
+    const displayOptions: DisplayOption[] = shuffledOpts.map((o, idx) => ({
+      displayKey: letters[idx] || String(idx + 1),
+      sourceKey: o.key,
+      text: o.text,
+    }));
+
+    const shuffledActions = item.reorderConfig
+      ? shuffleWithRng(item.reorderConfig.actions, itemRng)
+      : [];
+
+    const shuffledSlots = item.dropdownConfig
+      ? item.dropdownConfig.slots.map((slot, sIdx) => ({
+          ...slot,
+          options: shuffleWithRng(
+            slot.options,
+            createSeededRng(attempt.seed ^ hashString(`${item.id}:${slot.id}:${sIdx}`))
+          ),
+        }))
+      : [];
+
+    return {
+      item,
+      displayOptions,
+      shuffledActions,
+      shuffledSlots,
+    };
+  });
+}
+
+export function parseMultiChoice(raw?: string): string[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .sort();
+}
+
+export function parseReorderChoice(raw?: string): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function parseDropdownChoice(raw?: string): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function gradeExamItem(
+  item: QAItem,
+  rawChoice?: string
+): { answered: boolean; correct: boolean; expectedText: string } {
+  const qType = item.questionType || 'single';
+
+  if (qType === 'multi') {
+    const chosen = parseMultiChoice(rawChoice);
+    const expected = [...(item.correctOptions || [])].sort();
+    const requiredCount = item.selectCount || expected.length || 2;
+    const answered = chosen.length >= requiredCount;
+    const correct =
+      expected.length > 0 &&
+      chosen.length === expected.length &&
+      expected.every((k, i) => k === chosen[i]);
+    return { answered, correct, expectedText: expected.join(', ') };
+  }
+
+  if (qType === 'reorder' && item.reorderConfig) {
+    const chosenOrder = parseReorderChoice(rawChoice);
+    const expectedOrder = item.reorderConfig.correctOrder;
+    const requiredSlots = item.reorderConfig.slotCount || expectedOrder.length;
+    const answered = chosenOrder.length >= requiredSlots;
+    const correct =
+      chosenOrder.length === expectedOrder.length &&
+      expectedOrder.every((id, i) => id === chosenOrder[i]);
+    const textById = new Map(item.reorderConfig.actions.map((a) => [a.id, a.text]));
+    return {
+      answered,
+      correct,
+      expectedText: expectedOrder.map((id, i) => `${i + 1}. ${textById.get(id) || id}`).join(' -> '),
+    };
+  }
+
+  if (qType === 'dropdown' && item.dropdownConfig) {
+    const selections = parseDropdownChoice(rawChoice);
+    const slots = item.dropdownConfig.slots;
+    const answered = slots.length > 0 && slots.every((s) => Boolean(selections[s.id]));
+    const correct = slots.length > 0 && slots.every((s) => selections[s.id] === s.correct);
+    return {
+      answered,
+      correct,
+      expectedText: slots.map((s) => `${s.label || s.id}: ${s.correct}`).join(' | '),
+    };
+  }
+
+  // Default: single select
+  const answered = Boolean(rawChoice);
+  const correct = Boolean(rawChoice && rawChoice === item.correctOption);
+  return {
+    answered,
+    correct,
+    expectedText: `Option ${item.correctOption || ''}`,
+  };
+}

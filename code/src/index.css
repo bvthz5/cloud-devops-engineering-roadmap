@@ -298,6 +298,16 @@
   margin: 1.1rem 0;
 }
 
+.prose-qa img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  margin: 1rem 0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
 /* Subtle ERP scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

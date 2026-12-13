@@ -1109,7 +1109,9 @@ function main() {
       );
       const labFiles = collectFilesRecursive(
         labsDir,
-        (_full, name) => name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
+        (_full, name) =>
+          (name.toLowerCase().endsWith('.md') || name.toLowerCase().endsWith('.json')) &&
+          name.toLowerCase() !== 'readme.md'
       );
 
       const notes = [];
@@ -1143,6 +1145,51 @@ function main() {
         const lower = path.basename(filePath).toLowerCase();
         const docTitle = extractTitle(raw, cleanDisplayTitle(path.basename(filePath)));
 
+        if (lower.endsWith('.json')) {
+          try {
+            const bank = JSON.parse(raw);
+            const caseStudiesById = new Map();
+            if (Array.isArray(bank.caseStudies)) {
+              for (const cs of bank.caseStudies) {
+                if (cs && cs.id) caseStudiesById.set(cs.id, cs);
+              }
+            }
+            const rawItems = Array.isArray(bank.questions) ? bank.questions : [];
+            for (const q of rawItems) {
+              const idxNum = mcqs.length + 1;
+              const attachedCase = q.caseStudyId ? caseStudiesById.get(q.caseStudyId) : q.caseStudy;
+              mcqs.push({
+                id: q.id || `mcq-${idxNum}`,
+                number: `Q${idxNum}`,
+                question: q.question || '',
+                difficulty: q.difficultyLevel === 'easy' ? 'Easy' : q.difficultyLevel === 'hard' ? 'Hard' : 'MCQ',
+                section: q.section || (q.difficultyLevel === 'easy' ? 'AZ-900 Easy Bank' : 'Unified Tough Exam'),
+                kind: 'mcq',
+                questionType: q.questionType || 'single',
+                difficultyLevel: q.difficultyLevel || 'hard',
+                variantGroup: q.variantGroup || undefined,
+                examTags: Array.isArray(q.examTags) ? q.examTags : undefined,
+                options: Array.isArray(q.options) ? q.options : undefined,
+                correctOption: q.correctOption || undefined,
+                correctOptions: Array.isArray(q.correctOptions) ? q.correctOptions : undefined,
+                selectCount: typeof q.selectCount === 'number' ? q.selectCount : undefined,
+                reorderConfig: q.reorderConfig || undefined,
+                dropdownConfig: q.dropdownConfig || undefined,
+                caseStudy: attachedCase || undefined,
+                answerMarkdown: q.answerMarkdown || '',
+                _sourcePath: relPath,
+              });
+            }
+            if (rawItems.length > 0) {
+              registerRoute(relPath, `#/module/${encodedSlug}?tab=mcq`);
+            }
+          } catch (err) {
+            console.error(`Failed to parse JSON exam bank ${relPath}:`, err);
+            throw err;
+          }
+          continue;
+        }
+
         if (lower.includes('mcq') || lower.includes('exam') || lower.includes('quiz')) {
           const parsed = parseMarkdownQA(raw, 'mcq');
           for (const it of parsed.items) {
@@ -1152,6 +1199,8 @@ function main() {
                 id: `mcq-${mcqs.length + 1}`,
                 number: `Q${mcqs.length + 1}`,
                 kind: 'mcq',
+                questionType: 'single',
+                difficultyLevel: lower.includes('tough') || lower.includes('hard') ? 'hard' : undefined,
                 _sourcePath: relPath,
               });
             }

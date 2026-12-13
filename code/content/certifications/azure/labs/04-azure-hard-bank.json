@@ -1,0 +1,867 @@
+{
+  "title": "Azure Hard Mode — Nightmare Pearson VUE Exam Bank",
+  "caseStudies": [
+    {
+      "id": "cs-contoso-hybrid",
+      "title": "Case Study 1: Contoso Global Manufacturing Ltd.",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Overview & Organizational Hierarchy",
+          "markdown": "Contoso runs **4 subscriptions** under Management Group **`mg-prod-global`**: `sub-hub-net`, `sub-erp-prod`, `sub-legacy-eu`, and `sub-analytics`.\n\nA built-in Azure Policy (`Deny`) at **`mg-prod-global`** forbids Public IP creation on any NIC/VM and restricts deployments strictly to **`eastus2`** and **`westeurope`**. On `sub-erp-prod`, `AdminA` holds the Subscription **`Owner`** role, and the resource group `rg-erp-db` carries a **`CanNotDelete`** lock."
+        },
+        {
+          "id": "existing",
+          "title": "2. Existing Network & Identity Environment",
+          "markdown": "- **Hub VNet (`vnet-hub`, `10.0.0.0/16`)** in `eastus2` contains an **Azure Firewall (`10.0.1.4`)**, a **Route-Based ExpressRoute Gateway**, and an **Active/Standby Site-to-Site VPN Gateway** on `GatewaySubnet` (`10.0.255.0/26`).\n- **Spoke VNet (`vnet-erp`, `10.10.0.0/16`)** is peered directly to `vnet-hub` (`AllowGatewayTransit: true` on Hub, `UseRemoteGateways: false` currently on Spoke).\n- **On-premises (`192.168.0.0/16`)** connects via an **ExpressRoute circuit** advertising a default route `0.0.0.0/0` over BGP.\n- **Identity:** On-premises AD DS (`corp.contoso.internal`) syncs to **Microsoft Entra ID** via **Microsoft Entra Connect**, and `sub-legacy-eu` runs **Microsoft Entra Domain Services** for legacy Kerberos ERP servers."
+        },
+        {
+          "id": "requirements",
+          "title": "3. Technical & Security Requirements",
+          "markdown": "1. VMs in `vnet-erp` (`10.10.1.0/24`) must reach on-premises `192.168.10.0/24` through the Hub's ExpressRoute Gateway, **and** all internet traffic (`0.0.0.0/0`) from `vnet-erp` MUST be forced through Azure Firewall (`10.0.1.4`), **never** back-hauled on-premises.\n2. Admins created two service accounts (`svc_legacy1`, `svc_legacy2`) and a custom GPO directly inside **Microsoft Entra Domain Services** (`corp.contoso.internal`) and expect them to appear in Microsoft Entra ID Portal and work for SharePoint Online.\n3. During a regional fiber cut on the ExpressRoute provider edge, on-premises connectivity must remain operational automatically without tearing down BGP coexistence.\n4. `AdminA` (`Owner` of `sub-erp-prod`) must deploy a temporary jump VM with a Public IP inside `rg-temp-audit` under `sub-erp-prod` **without removing the global Public IP policy on other resource groups**."
+        }
+      ]
+    },
+    {
+      "id": "cs-northwind-fintech",
+      "title": "Case Study 2: Northwind FinTech Zero-Trust Platform",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Overview & Security Mandate",
+          "markdown": "Northwind is migrating payment microservices into **AKS (`aks-fin-prod`)** in `westeurope` with strict **zero-secret compliance**:\n- No Service Principal client secrets (`clientSecret`) anywhere in Azure DevOps.\n- No Storage Account Access Keys (`allowSharedKeyAccess: false` enforced by policy).\n- Key Vault (`kv-fin-900`) and Terraform State Storage (`stfintf01`) have **`publicNetworkAccess: Disabled`** and connect via **Private Endpoints** inside `vnet-fin` (`10.50.0.0/16`)."
+        },
+        {
+          "id": "existing",
+          "title": "2. Existing Infrastructure & Current Outages",
+          "markdown": "- **AKS Cluster (`aks-fin-prod`)** uses **standard Azure CNI** (`maxPods = 30`) inside subnet `snet-aks` (`10.50.1.0/24` = 251 usable IPs). Currently **8 nodes** are running **42 total pods**, yet autoscaler fails to add Node #9 with `SubnetIsFull`.\n- **Payment Pod (`payments-sa` in namespace `payments`)** connects to `kv-fin-900` via Workload Identity, but fails token exchange with `AADSTS700213: No matching federated identity record found for subject 'system:serviceaccount:payments:payments-sa'`.\n- **Terraform Pipeline** runs on **Microsoft-hosted `ubuntu-latest`** using Managed Identity with `Contributor` on `rg-tfstate`, and receives BOTH network `403 PublicNetworkAccess` AND `AuthorizationPermissionMismatch` on `terraform init`."
+        },
+        {
+          "id": "requirements",
+          "title": "3. Production Cutover Requirements",
+          "markdown": "1. Scale AKS beyond `30` nodes without exhausting `10.50.x.x` VNet IPs while keeping Azure CNI performance.\n2. Resolve `AADSTS700213` cleanly using passwordless OIDC Workload Identity (`Key Vault Secrets User` RBAC only — Key Vault Access Policies are disabled).\n3. Make `terraform init` / `plan` / `apply` pass with `allowSharedKeyAccess = false` AND `publicNetworkAccess = Disabled`, enforcing SRE manual approval + live Azure Monitor alert checks before `apply`."
+        }
+      ]
+    },
+    {
+      "id": "cs-fabrikam-health",
+      "title": "Case Study 3: Fabrikam Healthcare Compliance & Resiliency",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Overview & Regulatory Constraints",
+          "markdown": "Fabrikam stores HIPAA patient diagnostic images (`sthipaa01`, GPv2 `GZRS`) in `eastus` paired with `westus`, and runs critical VM databases backed by Recovery Services Vault `rsv-health` (`Always-On Soft Delete` + `Multi-User Authorization` via a separate Resource Guard subscription)."
+        },
+        {
+          "id": "existing",
+          "title": "2. Active Incidents & Infrastructure State",
+          "markdown": "- **Incident 1:** An engineer placed a **`ReadOnly` Resource Lock** on `rg-hipaa-app` (`Owner` role on subscription). Immediately afterward, Azure Functions using `AzureWebJobsStorage` access keys stopped triggering, and Portal users cannot inspect container SAS keys.\n- **Incident 2:** Compliance VMs in `eastus` use a **Disk Encryption Set (`DES`)** pointing to `kv-cmk-west` in `westus` (Soft Delete enabled, **Purge Protection disabled**). Enabling CMK fails validation immediately.\n- **Incident 3:** An auditor demands WORM log storage (`7 years`) where even Subscription `Owner`s cannot shorten retention or wipe blobs.\n- **Cost Problem:** 24 App Service `P1v3` workers, 6 AKS node pools scaling hourly across `eastus` and `westeurope`, and stateless Azure Functions Premium instances produce unpredictable spend across regions."
+        },
+        {
+          "id": "requirements",
+          "title": "3. Target Architecture Rules",
+          "markdown": "1. Restore Function App key access safely while STILL blocking accidental Storage Account deletion.\n2. Remediate the Disk Encryption Set validation errors with minimum wasted data movement.\n3. Maximize 1-year compute commitment discounts across heterogeneous compute (`VMs` + `AKS` + `App Service` + `Functions`) spanning multiple VM families and both regions (`eastus` and `westeurope`).\n4. Prepare runbook for Customer-Managed Failover of `sthipaa01` if `eastus` vanishes while Microsoft has not initiated platform failover."
+        }
+      ]
+    },
+    {
+      "id": "cs-tailspin-commerce",
+      "title": "Case Study 4: Tailspin Global E-Commerce Peak Engine",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Topology & SLA Target",
+          "markdown": "Tailspin requires a **minimum end-to-end composite SLA >= `99.90%`** across US, EU, and APAC, with `<50 ms` routing, global edge TLS termination + WAF, and sub-5-second regional failover independent of client DNS TTL caching."
+        },
+        {
+          "id": "existing",
+          "title": "2. Current Architecture & Production Failures",
+          "markdown": "- Single-region deployment in `eastus2`: **Azure Application Gateway (`99.95%`)** -> **App Service `P2v3` (`99.95%`)** -> **Azure SQL Database (`99.99%`)**.\n- `app-web` uses **Regional VNet Integration** (`snet-appint` with UDR `0.0.0.0/0 -> AzureFirewall`) AND has **`vnetRouteAllEnabled = true`**. Outbound calls to `api.stripe.com:443` just started timing out.\n- During **`Swap with Preview`**, staging code unexpectedly wrote test checkout rows directly into the **Production Azure SQL Database** after Phase 1 completed!\n- AKS worker nodes behind a Standard Load Balancer (`1024 SNAT ports/node`) drop external API connections with `Failed SNAT Connections > 0` during flash sales.\n- Breaking schema upgrade (`v2`) drops SQL column `legacy_promo` needed by running `v1` pods."
+        },
+        {
+          "id": "requirements",
+          "title": "3. Engineering Cutover Mandates",
+          "markdown": "1. Meet `>= 99.90%` SLA globally with edge WAF + cache-independent failover.\n2. Prevent `Swap with Preview` staging runs from mutating Production DBs while retaining instant `<5s` VIP rollback.\n3. Eliminate SNAT exhaustion without resizing Load Balancer tiers to legacy Basic.\n4. Upgrade DB schema (`v2`) cleanly during zero-downtime Rolling/Canary deployments managed by GitOps (`Flux v2` self-heal)."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "hard-cs1-q1",
+      "caseStudyId": "cs-contoso-hybrid",
+      "difficultyLevel": "hard",
+      "section": "Hybrid Networking & Policy",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "To satisfy Requirement 1 (`vnet-erp` reaches `192.168.10.0/24` via Hub ExpressRoute Gateway AND forces `0.0.0.0/0` through `10.0.1.4` instead of BGP on-prem) AND allow `AdminA` in Requirement 4 to deploy the jump Public IP without dropping global rules, which **THREE** actions must you take? *(Select three.)*",
+      "options": [
+        { "key": "A", "text": "Set `UseRemoteGateways: true` (and `AllowForwardedTraffic: true`) on the `vnet-erp -> vnet-hub` peering." },
+        { "key": "B", "text": "Attach a Route Table to `snet-erp` with `disableBgpRoutePropagation: true` and a UDR `0.0.0.0/0 -> VirtualAppliance (10.0.1.4)` plus explicit route `192.168.0.0/16 -> VirtualAppliance (10.0.1.4)`." },
+        { "key": "C", "text": "Have `AdminA` use their `Owner` role directly to deploy into `rg-temp-audit`, because Subscription `Owner` overrides Management Group Policies." },
+        { "key": "D", "text": "Create a scoped Azure Policy Exemption (`Waived`) on `rg-temp-audit` rather than removing the Management Group policy." },
+        { "key": "E", "text": "Place a `CanNotDelete` lock on `vnet-hub` so BGP routes ignore `0.0.0.0/0`." },
+        { "key": "F", "text": "Deploy a second ExpressRoute Gateway directly inside `vnet-erp`." }
+      ],
+      "correctOptions": ["A", "B", "D"],
+      "answerMarkdown": "- **A:** Spoke peering needs `UseRemoteGateways: true` to use Hub's ExpressRoute Gateway and `AllowForwardedTraffic: true` for Hub Firewall NVA forwarding.\n- **B:** Since on-prem ExpressRoute advertises `0.0.0.0/0` over BGP, `disableBgpRoutePropagation: true` + explicit UDRs (`0.0.0.0/0 -> 10.0.1.4` and `192.168.0.0/16 -> 10.0.1.4` — note with BGP disabled on that subnet, on-prem prefixes too must be routed or Hub Firewall routes them) ensures internet traffic doesn't hairpin on-prem.\n- **D:** `Owner` does **NOT** bypass Azure Policy `Deny` (**C** fails); only a scoped Policy Exemption on `rg-temp-audit` permits the exception safely!"
+    },
+    {
+      "id": "hard-cs1-q2",
+      "caseStudyId": "cs-contoso-hybrid",
+      "difficultyLevel": "hard",
+      "section": "Hybrid Identity",
+      "questionType": "dropdown",
+      "question": "Evaluate Contoso's identity architecture in Requirement 2 & VPN failover in Requirement 3. Select the accurate behaviors below.",
+      "dropdownConfig": {
+        "promptTemplate": "Will `svc_legacy1` created inside Entra Domain Services sync back to SharePoint Online via Entra ID? [Target_A]\nCan Route-Based ExpressRoute Gateway and Route-Based Active/Standby VPN Gateway coexist inside `vnet-hub`'s `GatewaySubnet` (`/26`)? [Target_B]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Entra Domain Services Reverse Sync",
+            "options": [
+              "Yes — Entra Connect performs bi-directional sync from Domain Services to Entra ID",
+              "No — synchronization from Microsoft Entra ID to Microsoft Entra Domain Services is strictly one-way",
+              "Yes — only after waiting 30 minutes for GPO replication"
+            ],
+            "correct": "No — synchronization from Microsoft Entra ID to Microsoft Entra Domain Services is strictly one-way"
+          },
+          {
+            "id": "Target_B",
+            "label": "ExpressRoute + VPN Gateway Coexistence",
+            "options": [
+              "No — Azure allows only one Virtual Network Gateway of any type per VNet",
+              "Yes — ExpressRoute + Route-Based VPN Gateway can coexist in a /27 or larger GatewaySubnet",
+              "Only if the VPN Gateway uses legacy Policy-Based mode"
+            ],
+            "correct": "Yes — ExpressRoute + Route-Based VPN Gateway can coexist in a /27 or larger GatewaySubnet"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **One-Way Sync Trap:** Entra Domain Services receives **one-way** sync from Entra ID; objects created directly inside Domain Services **never** sync back to Entra ID.\n2. **Gateway Coexistence:** Azure supports 1 ExpressRoute GW + 1 **Route-Based** VPN GW simultaneously inside `GatewaySubnet` (`/27` or larger — `/26` has `64` IPs, plenty of space; Policy-Based VPN does NOT support coexistence!)."
+    },
+    {
+      "id": "hard-cs1-q3",
+      "caseStudyId": "cs-contoso-hybrid",
+      "difficultyLevel": "hard",
+      "section": "Network Diagnostics",
+      "questionType": "single",
+      "question": "If the Hub's `GatewaySubnet` (`10.0.255.0/26`) accidentally receives the same `0.0.0.0/0 -> 10.0.1.4` Route Table used on Spokes, what immediately breaks?",
+      "options": [
+        { "key": "A", "text": "Microsoft Entra Connect immediately stops hashing passwords." },
+        { "key": "B", "text": "Control-plane health & Azure platform traffic for the ExpressRoute/VPN Gateway breaks (`0.0.0.0/0` on `GatewaySubnet` routes gateway management/internet tunnel traffic asymmetrically into the Firewall and disables Gateway connectivity!)." },
+        { "key": "C", "text": "NSGs attached to `snet-erp` reverse priority order from highest number to lowest." },
+        { "key": "D", "text": "VNet peering switches to public internet transit." }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "**Classic GatewaySubnet Trap:** Never attach a `0.0.0.0/0 -> Firewall/NVA` UDR or restrictive NSG to `GatewaySubnet`! `GatewaySubnet` only carries specific spoke-subnet routes pointing back via NVA (never `0.0.0.0/0` and never `disableBgpRoutePropagation: true` on `GatewaySubnet`)."
+    },
+    {
+      "id": "hard-cs1-q4",
+      "caseStudyId": "cs-contoso-hybrid",
+      "difficultyLevel": "hard",
+      "section": "Hybrid Resiliency",
+      "questionType": "reorder",
+      "question": "Order the **4 required steps** to cleanly establish ExpressRoute-to-VPN automatic internet failover on `vnet-hub` (ignoring distractors).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          { "id": "s1", "text": "Verify `GatewaySubnet` is `/27` or larger (`/26` passes) and deploy Route-Based VPN Gateway alongside existing ExpressRoute Gateway." },
+          { "id": "s2", "text": "Configure BGP ASN & peering on the VPN Gateway + Local Network Gateway toward the on-prem backup VPN peer." },
+          { "id": "s3", "text": "Keep ExpressRoute primary via BGP route preference (longer AS-path on backup VPN routes so ExpressRoute wins while healthy)." },
+          { "id": "s4", "text": "Validate effective routes on Spoke NIC (`show-effective-route-table`) confirming BGP path fails over automatically when ExpressRoute stops advertising." },
+          { "id": "d1", "text": "Delete the ExpressRoute Gateway because coexistence forbids ExpressRoute + VPN together." },
+          { "id": "d2", "text": "Switch VPN Gateway SKU to legacy Policy-Based mode." }
+        ],
+        "correctOrder": ["s1", "s2", "s3", "s4"]
+      },
+      "answerMarkdown": "Coexistence requires **Route-Based** VPN (`never` Policy-Based) + `/27`+ `GatewaySubnet` + BGP AS-path tuning + effective route validation."
+    },
+    {
+      "id": "hard-cs2-q1",
+      "caseStudyId": "cs-northwind-fintech",
+      "difficultyLevel": "hard",
+      "section": "AKS Networking",
+      "questionType": "single",
+      "question": "Why did `aks-fin-prod` fail to scale to Node #9 with `SubnetIsFull` while running only `42` pods, AND which redesign satisfies Requirement 1 without rebuilding the VNet IP range?",
+      "options": [
+        { "key": "A", "text": "Kubernetes `ClusterIP` Services exhausted `10.50.1.0/24`; increase `--service-cidr` to `/16`." },
+        { "key": "B", "text": "Standard Azure CNI pre-allocates `maxPods + 1` (`31` IPs/node × 8 = `248` IPs) up front leaving only `3` free IPs; migrate to **Azure CNI Overlay** (`--network-plugin-mode overlay`) so pods receive IPs from a separate `--pod-cidr` overlay pool." },
+        { "key": "C", "text": "CoreDNS creates 25 secondary NICs per pod; delete CoreDNS pods." },
+        { "key": "D", "text": "Enable Azure Bastion Standard inside `snet-aks` to compress subnet IPs via NAT." }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "Standard Azure CNI reserves `maxPods + 1` real VNet IPs per node **up front**. `8 × 31 = 248 / 251`, leaving zero room for Node #9! **Azure CNI Overlay** decouples pod IP scaling from VNet subnet space cleanly."
+    },
+    {
+      "id": "hard-cs2-q2",
+      "caseStudyId": "cs-northwind-fintech",
+      "difficultyLevel": "hard",
+      "section": "AKS Workload Identity & ACR",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "To resolve `AADSTS700213` on `payments-sa`, pull private ACR images securely, and read `kv-fin-900` under Requirement 2, which **THREE** configurations are mandatory? *(Select three.)*",
+      "options": [
+        { "key": "A", "text": "Create a Federated Identity Credential on the pod's User-Assigned Managed Identity with exact `issuer` = AKS OIDC URL and `subject` = `system:serviceaccount:payments:payments-sa`." },
+        { "key": "B", "text": "Annotate ServiceAccount `payments-sa` with `azure.workload.identity/client-id` AND label the Pod template `azure.workload.identity/use: \"true\"`." },
+        { "key": "C", "text": "Grant `AcrPull` to the cluster's **`kubeletidentity`** on ACR and grant **`Key Vault Secrets User`** to the Pod's Managed Identity on `kv-fin-900`." },
+        { "key": "D", "text": "Grant `AcrPush` to the AKS control-plane identity and add a Vault Access Policy for `kubelet`." },
+        { "key": "E", "text": "Deploy the legacy `aad-pod-identity` NMI DaemonSet to bridge OIDC tokens." }
+      ],
+      "correctOptions": ["A", "B", "C"],
+      "answerMarkdown": "`AADSTS700213` means the Entra Federated Credential `subject`/`issuer` doesn't match the projected ServiceAccount token (`A`) or pod/SA metadata (`B`). Meanwhile **`kubeletidentity`** needs `AcrPull`, and Key Vault with RBAC uses `Key Vault Secrets User` (`C`)."
+    },
+    {
+      "id": "hard-cs2-q3",
+      "caseStudyId": "cs-northwind-fintech",
+      "difficultyLevel": "hard",
+      "section": "CI/CD, Terraform & Private Endpoints",
+      "questionType": "dropdown",
+      "question": "Fix BOTH Terraform backend failures (`403 PublicNetworkAccess` AND `AuthorizationPermissionMismatch` with `allowSharedKeyAccess: false`) while enforcing SRE gates under Requirement 3.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Replace Microsoft-hosted `ubuntu-latest` with: [Target_A]\n2. In Terraform `azurerm` backend block, set: [Target_B]\n3. Replace `Contributor` (which fails data-plane auth) with RBAC role: [Target_C]\n4. Enforce SRE sign-off & active Monitor alert halt inside YAML via: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Agent Pool Architecture",
+            "options": [
+              "Self-hosted Agent / Managed DevOps Pool inside vnet-fin with privatelink DNS",
+              "Azure DevOps Microsoft-hosted Windows pool with Bypass=AzureServices",
+              "Public GitHub Codespaces runner"
+            ],
+            "correct": "Self-hosted Agent / Managed DevOps Pool inside vnet-fin with privatelink DNS"
+          },
+          {
+            "id": "Target_B",
+            "label": "Terraform Backend Auth",
+            "options": [
+              "use_azuread_auth = true (with ARM_USE_OIDC=true)",
+              "sas_token = var.account_sas",
+              "access_key = data.azurerm_storage_account.primary_access_key"
+            ],
+            "correct": "use_azuread_auth = true (with ARM_USE_OIDC=true)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Required Data-Plane RBAC",
+            "options": [
+              "Storage Account Key Operator Service Role",
+              "Storage Blob Data Contributor",
+              "Reader and Data Access"
+            ],
+            "correct": "Storage Blob Data Contributor"
+          },
+          {
+            "id": "Target_D",
+            "label": "Pipeline Governance Gate",
+            "options": [
+              "Azure Pipelines Environment Approvals and Checks (Query Azure Monitor alerts + Approvers)",
+              "Azure Repos Branch Policy on main",
+              "Key Vault Secret Variable Group"
+            ],
+            "correct": "Azure Pipelines Environment Approvals and Checks (Query Azure Monitor alerts + Approvers)"
+          }
+        ]
+      },
+      "answerMarkdown": "Microsoft-hosted agents are NOT bypassed by `AzureServices` (`A`), `allowSharedKeyAccess=false` forbids SAS/access keys requiring `use_azuread_auth = true` (`B`) + `Storage Blob Data Contributor` (`C`), and `Environment Approvals & Checks` enforces both human sign-off and live Monitor alert gates (`D`)."
+    },
+    {
+      "id": "hard-cs2-q4",
+      "caseStudyId": "cs-northwind-fintech",
+      "difficultyLevel": "hard",
+      "section": "Private Endpoint DNS Sequence",
+      "questionType": "reorder",
+      "question": "Order the **4 exact steps** executed when the VNet-hosted build agent resolves and reads `stfintf01.blob.core.windows.net` over its Private Endpoint (`10.50.8.10`).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          { "id": "s1", "text": "Agent queries `stfintf01.blob.core.windows.net` -> Azure DNS returns CNAME `stfintf01.privatelink.blob.core.windows.net`." },
+          { "id": "s2", "text": "Azure DNS resolves Private DNS Zone `privatelink.blob.core.windows.net` linked to `vnet-fin` -> returns `10.50.8.10`." },
+          { "id": "s3", "text": "Agent exchanges OIDC JWT with Entra ID for access token (`use_azuread_auth`), connecting over `10.50.8.10:443` via VNet private `/32` route." },
+          { "id": "s4", "text": "Storage Account verifies Entra RBAC `Storage Blob Data Contributor` and grants state lease lock." },
+          { "id": "d1", "text": "Agent requests Account Shared Key via ARM `POST listKeys`." },
+          { "id": "d2", "text": "Azure Traffic Manager routes request through public internet ingress IP." }
+        ],
+        "correctOrder": ["s1", "s2", "s3", "s4"]
+      },
+      "answerMarkdown": "CNAME redirect (`blob.core` -> `privatelink.blob.core`) -> Private DNS Zone VNet link -> `/32` private endpoint path + Entra OIDC token -> data-plane RBAC lease lock."
+    },
+    {
+      "id": "hard-cs3-q1",
+      "caseStudyId": "cs-fabrikam-health",
+      "difficultyLevel": "hard",
+      "section": "Locks, DES & FinOps",
+      "questionType": "dropdown",
+      "question": "Diagnose Incident 1 (`ReadOnly` lock outage) and pick the right FinOps plan for Fabrikam's cross-region compute demand.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Root cause of Function App `AzureWebJobsStorage` failure under `ReadOnly` lock: [Target_A]\n2. Recommended Lock replacement keeping delete protection without breaking `listKeys`: [Target_B]\n3. Best 1-year discount across `eastus`+`westeurope` VMs, AKS, App Service & Functions: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Lock Outage Cause",
+            "options": [
+              "ReadOnly blocks ARM POST actions such as `listKeys` needed to retrieve storage keys",
+              "ReadOnly disables TLS 1.2 on Blob Storage endpoints",
+              "ReadOnly forces Storage replication from GZRS to LRS"
+            ],
+            "correct": "ReadOnly blocks ARM POST actions such as `listKeys` needed to retrieve storage keys"
+          },
+          {
+            "id": "Target_B",
+            "label": "Replacement Lock",
+            "options": [
+              "CanNotDelete lock",
+              "ReadOnly lock at Subscription level",
+              "Disable RBAC Contributor role"
+            ],
+            "correct": "CanNotDelete lock"
+          },
+          {
+            "id": "Target_C",
+            "label": "Compute Purchasing Model",
+            "options": [
+              "Azure Savings Plan for Compute (1-year)",
+              "Single-family VM Reserved Instances without flexibility",
+              "Azure Spot VMs for all App Service Plans"
+            ],
+            "correct": "Azure Savings Plan for Compute (1-year)"
+          }
+        ]
+      },
+      "answerMarkdown": "`ReadOnly` blocks all ARM `POST` calls including `listKeys` (`A`). Switching to `CanNotDelete` preserves delete safety (`B`). **Azure Savings Plan for Compute** discounts VMs + AKS + App Service + Functions across **any VM family and region** (`C`)."
+    },
+    {
+      "id": "hard-cs3-q2",
+      "caseStudyId": "cs-fabrikam-health",
+      "difficultyLevel": "hard",
+      "section": "Disk Encryption & WORM Compliance",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Identify BOTH reasons Incident 2 (`DES` Customer-Managed Key) fails validation PLUS the mandatory action to satisfy Requirement 3 (un-deletable 7-year HIPAA audit logs). *(Select three.)*",
+      "options": [
+        { "key": "A", "text": "Key Vault (`westus`) is in a different region from the VMs & Disk Encryption Set (`eastus`) — DES requires Key Vault in the **same Region and Subscription**." },
+        { "key": "B", "text": "Purge Protection is disabled on the Key Vault — DES strictly requires both **Soft Delete AND Purge Protection enabled**." },
+        { "key": "C", "text": "Enable Container/Version **Time-Based Retention Immutability Policy (2,555 days)** on the storage container AND **Lock** the policy (`immutability-policy lock`)." },
+        { "key": "D", "text": "Set Blob Soft Delete to 2,555 days instead of WORM Immutability because Subscription `Owner`s cannot disable Soft Delete." },
+        { "key": "E", "text": "Switch all Managed Disks to legacy Unmanaged Page Blobs because DES requires GPv1." }
+      ],
+      "correctOptions": ["A", "B", "C"],
+      "answerMarkdown": "Disk Encryption Sets enforce **same Region + Subscription** (`A`) and **Soft Delete + Purge Protection** (`B`). Locked WORM Time-Based Retention (`C`) prevents even `Owner`s/Microsoft support from shortening retention or deleting blobs (unlike Soft Delete, which an `Owner` can alter!)."
+    },
+    {
+      "id": "hard-cs3-q3",
+      "caseStudyId": "cs-fabrikam-health",
+      "difficultyLevel": "hard",
+      "section": "Storage Disaster Failover",
+      "questionType": "reorder",
+      "question": "Order the exact **4 steps & consequences** of running a **Customer-Managed Failover** (`az storage account failover`) for `sthipaa01` (`GZRS` -> `eastus` down, `westus` secondary).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          { "id": "s1", "text": "Accept potential RPO tail-write loss (`typically < 15 minutes` asynchronous geo-replication lag) before initiating `az storage account failover`." },
+          { "id": "s2", "text": "Azure repoints DNS so `westus` becomes the new writable Primary endpoint, automatically degrading account redundancy to **LRS**." },
+          { "id": "s3", "text": "Verify workloads read/write against `westus` while `eastus` recovers." },
+          { "id": "s4", "text": "Explicitly re-enable **GRS or GZRS** after recovery because failed-over storage accounts remain `LRS` (single-region) otherwise!" },
+          { "id": "d1", "text": "Skip re-enabling GZRS because failover keeps 16-nines geo-replication active automatically." },
+          { "id": "d2", "text": "Confirm RPO = 0 synchronous guarantee between `eastus` and `westus`." }
+        ],
+        "correctOrder": ["s1", "s2", "s3", "s4"]
+      },
+      "answerMarkdown": "Customer-managed GRS/GZRS failover always risks `<15m` async RPO tail loss (`s1`), drops the account to **`LRS`** (`s2`), and **requires you to manually re-enable GRS/GZRS afterward** (`s4`)!"
+    },
+    {
+      "id": "hard-cs3-q4",
+      "caseStudyId": "cs-fabrikam-health",
+      "difficultyLevel": "hard",
+      "section": "Backup Ransomware Protection",
+      "questionType": "single",
+      "question": "If an attacker compromises a VM Contributor + Vault Operator identity on `rsv-health`, what prevents them from immediately disabling Soft Delete and permanently purging all VM recovery points?",
+      "options": [
+        { "key": "A", "text": "Placing a `CanNotDelete` lock on individual backup restore points inside Azure Portal." },
+        { "key": "B", "text": "**Always-On Soft Delete (14+ day undelete safety)** combined with **Multi-User Authorization (`MUA` via an Azure Resource Guard in a separate security-admin subscription)** requiring independent security approval." },
+        { "key": "C", "text": "Configuring Azure Traffic Manager priority routing on the vault." },
+        { "key": "D", "text": "Storing backup metadata inside VM local `/mnt` temp disks." }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "Enhanced **Always-On Soft Delete** retains deleted backups for 14 days, and **MUA (`Resource Guard`)** forces a second independent guard admin in a separate subscription/directory to approve any destructive vault change."
+    },
+    {
+      "id": "hard-cs4-q1",
+      "caseStudyId": "cs-tailspin-commerce",
+      "difficultyLevel": "hard",
+      "section": "SLA & Global Edge Architecture",
+      "questionType": "single",
+      "question": "What is Tailspin's current single-region composite SLA (`App Gateway 99.95% -> App Service 99.95% -> Azure SQL 99.99%`), and which global routing layer satisfies Requirement 1 (`>=99.90%` SLA, edge TLS + WAF, failover independent of DNS TTL)?",
+      "options": [
+        { "key": "A", "text": "Current SLA = `99.95%` (meets target); add Azure Traffic Manager (`Priority` + `30s TTL`)." },
+        { "key": "B", "text": "Current SLA = `~99.89%` (FAILS `99.90%`!); deploy **active-active multi-region** behind **Azure Front Door (Standard/Premium)** for Anycast edge TLS, WAF, and cache-independent seconds-level failover." },
+        { "key": "C", "text": "Current SLA = `99.99%`; deploy Cross-Region Azure Load Balancer Standard." },
+        { "key": "D", "text": "Current SLA = `~99.89%`; deploy Azure Traffic Manager (`Weighted`) because DNS ignores client ISP resolver caches." }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "Serial SLAs multiply: `0.9995 × 0.9995 × 0.9999 = 99.890%` (< `99.90%`!). Only **Azure Front Door** handles edge TLS termination, WAF, and HTTP health-probe draining independent of client DNS caching across regions."
+    },
+    {
+      "id": "hard-cs4-q2",
+      "caseStudyId": "cs-tailspin-commerce",
+      "difficultyLevel": "hard",
+      "section": "App Service VNet Integration & Slots",
+      "questionType": "dropdown",
+      "question": "Diagnose BOTH App Service failures in Tailspin's Existing Environment (`api.stripe.com` timeouts + `Swap with Preview` writing to Prod SQL).",
+      "dropdownConfig": {
+        "promptTemplate": "1. Cause of `api.stripe.com` timeouts when `vnetRouteAllEnabled = true`: [Target_A]\n2. Why `staging` hit Prod SQL right after Phase 1 of `Swap with Preview`: [Target_B]\n3. How to stop SNAT exhaustion on AKS Standard LB cleanly: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "App Service Outbound Timeout",
+            "options": [
+              "Enabling Route All forced `0.0.0.0/0` through `snet-appint` UDR to Azure Firewall, which lacked an outbound Application Rule for `api.stripe.com`",
+              "VNet Integration blocks all TLS traffic on P2v3 tiers",
+              "Private Endpoints are required for outbound public internet calls"
+            ],
+            "correct": "Enabling Route All forced `0.0.0.0/0` through `snet-appint` UDR to Azure Firewall, which lacked an outbound Application Rule for `api.stripe.com`"
+          },
+          {
+            "id": "Target_B",
+            "label": "Swap with Preview Behavior",
+            "options": [
+              "Phase 1 of Swap with Preview applies Production sticky Slot Settings onto the `staging` worker before VIP flip so you can validate staging code against prod settings",
+              "Deployment slots always share one unified SQL connection string regardless of Sticky checkbox",
+              "VIP swap duplicates packets to both databases"
+            ],
+            "correct": "Phase 1 of Swap with Preview applies Production sticky Slot Settings onto the `staging` worker before VIP flip so you can validate staging code against prod settings"
+          },
+          {
+            "id": "Target_C",
+            "label": "SNAT Exhaustion Fix",
+            "options": [
+              "Attach Azure NAT Gateway (Standard PIP -> 64,512 SNAT ports/IP) to the AKS subnet",
+              "Downgrade Load Balancer SKU to Basic",
+              "Enable Accelerated Networking on NICs"
+            ],
+            "correct": "Attach Azure NAT Gateway (Standard PIP -> 64,512 SNAT ports/IP) to the AKS subnet"
+          }
+        ]
+      },
+      "answerMarkdown": "1. `vnetRouteAllEnabled` routes `0.0.0.0/0` into the subnet's Firewall/UDR.\n2. Phase 1 of **Swap with Preview** swaps **configuration first** (putting Prod's sticky DB connection string onto staging!), so destructive test traffic on `staging` during preview hits Prod DB!\n3. **NAT Gateway** gives `64,512` dynamic SNAT ports/IP."
+    },
+    {
+      "id": "hard-cs4-q3",
+      "caseStudyId": "cs-tailspin-commerce",
+      "difficultyLevel": "hard",
+      "section": "Zero-Downtime DB Migration & GitOps",
+      "questionType": "reorder",
+      "question": "Order the **4 Expand-and-Contract + GitOps steps** to safely upgrade `v1 -> v2` (retiring `legacy_promo`) across live AKS pods managed by Flux v2 without breaking running `v1` traffic or triggering drift rollback bugs.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          { "id": "s1", "text": "Expand DB schema: add new column and update `v1.5`/DB trigger compatibility while keeping `legacy_promo` intact." },
+          { "id": "s2", "text": "Commit manifest bumping image to `v2` (uses new schema exclusively) so Flux v2 reconciles Canary/Rolling rollout." },
+          { "id": "s3", "text": "Wait until `v1` traffic & rollback SLA window fully expire with zero `v1` pods remaining." },
+          { "id": "s4", "text": "Contract DB schema: run clean migration dropping `legacy_promo` (and if emergency rollback happens before this step, `git revert` the GitOps manifest rather than running `kubectl rollout undo`)." },
+          { "id": "d1", "text": "Drop `legacy_promo` immediately BEFORE rolling out `v2` pods." },
+          { "id": "d2", "text": "Use `kubectl rollout undo` in production so Flux v2 learns the rollback automatically." }
+        ],
+        "correctOrder": ["s1", "s2", "s3", "s4"]
+      },
+      "answerMarkdown": "**Expand -> Roll forward -> Drain/Stabilize -> Contract**, and under GitOps always **revert Git** (`never` rely on `kubectl rollout undo`, which Flux/Argo `selfHeal` immediately overwrites!)."
+    },
+    {
+      "id": "hard-cs4-q4",
+      "caseStudyId": "cs-tailspin-commerce",
+      "difficultyLevel": "hard",
+      "section": "Messaging & Pipeline Optimization",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Tailspin adds (a) an order-checkout workflow needing strict **FIFO Sessions & Dead-Letter Queues**, plus (b) an IoT clickstream ingesting **2 million events/sec** with Kafka replay offsets. Which **TWO** services fit `(a)` and `(b)`? *(Select two.)*",
+      "options": [
+        { "key": "A", "text": "**Azure Service Bus** for `(a)` checkout FIFO Sessions & DLQ" },
+        { "key": "B", "text": "**Azure Event Hubs** for `(b)` 2M events/sec partitioned Kafka-compatible streaming" },
+        { "key": "C", "text": "**Azure Event Grid** for `(a)` FIFO transactional order queues" },
+        { "key": "D", "text": "**Azure Queue Storage** for `(b)` strict Kafka replay offsets at 2M/sec" }
+      ],
+      "correctOptions": ["A", "B"],
+      "answerMarkdown": "**Service Bus** handles transactional FIFO/DLQ enterprise messaging (`a`), while **Event Hubs** handles massive Kafka-compatible streaming with consumer-offset replay (`b`)."
+    },
+
+    {
+      "id": "hard-ord-01",
+      "difficultyLevel": "hard",
+      "section": "NSG Double Evaluation",
+      "variantGroup": "vg-hard-nsg",
+      "questionType": "dropdown",
+      "question": "A packet arrives from public internet (`203.0.113.5`) targeting VM Web01's private port `443` via Load Balancer. Evaluate BOTH NSGs to determine the exact outcome.",
+      "dropdownConfig": {
+        "promptTemplate": "Subnet NSG (`snet-web`): Priority `100` Allow `TCP 443` from `Any` | Priority `65000` Deny All.\nNIC NSG (`nic-web01`): Priority `150` Allow `TCP 443` from `10.0.0.0/8` | Priority `200` Deny `TCP 443` from `Internet` | Priority `65500` Default.\n1. Which NSG evaluates FIRST on **inbound** packets? [Target_A]\n2. Final outcome for packet from `203.0.113.5:443`? [Target_B]\n3. If outbound response leaves Web01 (`NIC Allow 443`, `Subnet Deny 443`), which evaluates FIRST? [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Inbound First NSG",
+            "options": ["Subnet NSG", "NIC NSG", "Azure Firewall automatically bypasses NIC NSG"],
+            "correct": "Subnet NSG"
+          },
+          {
+            "id": "Target_B",
+            "label": "Inbound Final Decision",
+            "options": [
+              "Allowed — Subnet Priority 100 short-circuits NIC NSG",
+              "Denied — Packet passes Subnet NSG then fails NIC Priority 200 (10.0.0.0/8 misses 203.0.113.5)",
+              "Allowed on outbound only"
+            ],
+            "correct": "Denied — Packet passes Subnet NSG then fails NIC Priority 200 (10.0.0.0/8 misses 203.0.113.5)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Outbound First NSG",
+            "options": ["NIC NSG", "Subnet NSG", "NSGs are stateless on return"],
+            "correct": "NIC NSG"
+          }
+        ]
+      },
+      "answerMarkdown": "Inbound evaluates **Subnet NSG -> NIC NSG** and MUST pass both independently! Outbound evaluates **NIC NSG -> Subnet NSG** and MUST pass both!"
+    },
+    {
+      "id": "hard-ord-01b",
+      "difficultyLevel": "hard",
+      "section": "NSG Double Evaluation",
+      "variantGroup": "vg-hard-nsg",
+      "questionType": "single",
+      "question": "You want to block east-west SSH (`port 22`) **between two VMs inside the exact same subnet** `10.2.1.0/24` WITHOUT blocking management jump host `10.0.5.10`. Which NSG rule adjustment catches engineers off guard?",
+      "options": [
+        { "key": "A", "text": "Subnet NSGs NEVER inspect traffic inside the same subnet; you must deploy Azure Firewall inside the subnet." },
+        { "key": "B", "text": "The default `AllowVnetInBound` rule (`65000`) allows ALL subnet-to-subnet AND intra-subnet traffic inside `VirtualNetwork`; you must add an explicit higher-priority **Deny (`< 65000`, e.g. Priority 200) for `10.2.1.0/24 -> 10.2.1.0/24` port 22** (while letting `10.0.5.10 -> port 22` match Priority 100)!" },
+        { "key": "C", "text": "NSG priority numbers work top-down where `4096` beats `100`." },
+        { "key": "D", "text": "You can only filter intra-subnet traffic by switching from Standard NSG to Application Security Groups (`ASG`) without adding any Deny rule." }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "Default `AllowVnetInBound` (`65000`) allows intra-VNet and intra-subnet traffic! An explicit **higher-priority Deny rule** (`100`..`4096`) on the Subnet or NIC NSG blocks intra-subnet traffic cleanly while allowing the jump IP at a lower priority number (e.g. `100`)."
+    },
+    {
+      "id": "hard-ord-02",
+      "difficultyLevel": "hard",
+      "section": "Bicep Scope & Deployment",
+      "questionType": "dropdown",
+      "question": "Complete the Bicep deployment configuration that creates a **new Resource Group** AND deploys a Storage Account inside it in ONE command.",
+      "dropdownConfig": {
+        "promptTemplate": "main.bicep:\ntargetScope = '[Target_A]'\nresource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = { name: 'rg-prod', location: 'eastus2' }\nmodule stMod './storage.bicep' = {\n  name: 'deployStorage'\n  [Target_B]: rg\n}\nCLI Command:\n[Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "targetScope value",
+            "options": ["subscription", "resourceGroup", "managementGroup", "tenant"],
+            "correct": "subscription"
+          },
+          {
+            "id": "Target_B",
+            "label": "Module Scope Property",
+            "options": ["scope", "dependsOn", "parent", "targetGroup"],
+            "correct": "scope"
+          },
+          {
+            "id": "Target_C",
+            "label": "Deployment Command",
+            "options": [
+              "az deployment sub create --location eastus2 --template-file main.bicep",
+              "az deployment group create -g rg-prod --template-file main.bicep",
+              "az deployment group validate -g rg-prod --template-file main.bicep"
+            ],
+            "correct": "az deployment sub create --location eastus2 --template-file main.bicep"
+          }
+        ]
+      },
+      "answerMarkdown": "Creating a `resourceGroups` resource requires **`targetScope = 'subscription'`** + **`az deployment sub create`**, scoping child modules via **`scope: rg`**!"
+    },
+    {
+      "id": "hard-ord-03",
+      "difficultyLevel": "hard",
+      "section": "KQL Alert Engineering",
+      "questionType": "dropdown",
+      "question": "An Azure Monitor Log Search alert uses `AppRequests | where ResultCode >= 500 | summarize Failures = count() by bin(TimeGenerated, 5m)` with threshold `> 20` failures in 5 minutes, yet NEVER fires during a 200-error outage! Fix the Alert Rule parameters.",
+      "dropdownConfig": {
+        "promptTemplate": "Measure: [Target_A]\nAggregation type: [Target_B]\nThreshold condition: Greater than 20",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Measure Field",
+            "options": [
+              "Failures (Aggregated numeric column)",
+              "Table rows",
+              "ResourceId"
+            ],
+            "correct": "Failures (Aggregated numeric column)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Aggregation Type",
+            "options": [
+              "Maximum (or Total)",
+              "Count of distinct workspaces",
+              "Minimum timegrain"
+            ],
+            "correct": "Maximum (or Total)"
+          }
+        ]
+      },
+      "answerMarkdown": "`summarize Failures = count() by bin(..., 5m)` compresses 200 error events into **1 summary row**! Leaving **`Measure: Table rows`** counts `1 row < 20` and silently suppresses every outage alert! Pick **`Failures`** as the metric measurement!"
+    },
+    {
+      "id": "hard-ord-04",
+      "difficultyLevel": "hard",
+      "section": "Git Secret Remediation",
+      "questionType": "reorder",
+      "question": "A production Storage SAS / SQL password was pushed to Git `main` 4 commits ago. Order the **4 mandatory remediation steps** (ignore insecure shortcuts!).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          { "id": "s1", "text": "Immediately rotate / revoke the exposed SQL password and Storage credentials in Azure first." },
+          { "id": "s2", "text": "Rewrite commit history across all branches/tags with `git filter-repo` (or BFG) to purge the blob completely." },
+          { "id": "s3", "text": "Coordinate team freeze and force-push rewritten refs (`git push --force-with-lease --all`), instructing devs to re-clone cleanly." },
+          { "id": "s4", "text": "Enable Secret Scanning / Push Protection and migrate runtime credentials into Azure Key Vault via Managed Identity." },
+          { "id": "d1", "text": "Simply run `git revert HEAD~4` or add the config file to `.gitignore` and push a normal commit." },
+          { "id": "d2", "text": "Run `git reset --soft HEAD~4` locally without rotating the compromised key." }
+        ],
+        "correctOrder": ["s1", "s2", "s3", "s4"]
+      },
+      "answerMarkdown": "Once pushed to Git, **assume compromised immediately -> ROTATE FIRST (`s1`)**, then rewrite history (`s2`), force-push cleanly (`s3`), and harden Secret Push Protection + Key Vault (`s4`)."
+    },
+    {
+      "id": "hard-ord-05",
+      "difficultyLevel": "hard",
+      "section": "Linux VM Rescue in Azure",
+      "questionType": "reorder",
+      "question": "An Ubuntu VM in Azure won't boot after an invalid `/etc/fstab` edit (`SSH port 22 down`, Serial Console disabled because Boot Diagnostics is off). Order the **4 recovery steps** using Azure CLI.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          { "id": "s1", "text": "Run `az vm repair create -g rg-prod -n vm-broken --repair-username rescue --copy-disk-name os-copy` to build a rescue VM with the broken OS disk attached." },
+          { "id": "s2", "text": "SSH into the rescue VM, mount the broken OS partition (`lsblk`, `mount /dev/sdcX /mnt/fix`), and correct `/mnt/fix/etc/fstab` with UUID + `nofail`." },
+          { "id": "s3", "text": "Unmount `/mnt/fix` cleanly (`umount`) on the rescue VM." },
+          { "id": "s4", "text": "Run `az vm repair restore -g rg-prod -n vm-broken --yes` to swap the repaired OS disk back and start `vm-broken`." },
+          { "id": "d1", "text": "Run `az vm redeploy` first hoping Azure platform recreates `/etc/fstab`." },
+          { "id": "d2", "text": "Delete the broken VM and OS disk before creating a snapshot." }
+        ],
+        "correctOrder": ["s1", "s2", "s3", "s4"]
+      },
+      "answerMarkdown": "`az vm redeploy` moves VMs to a new host with the exact same broken disk! **`az vm repair create` -> fix & unmount -> `az vm repair restore`** repairs OS boot failures offline safely."
+    },
+    {
+      "id": "hard-ord-06",
+      "difficultyLevel": "hard",
+      "section": "Azure Bastion & Networking",
+      "questionType": "dropdown",
+      "question": "Configure **Azure Bastion** so engineers can open **native local CLI `az network bastion ssh` tunnels** to private Spoke VMs (`no public IPs`) across VNet peering at minimum valid subnet CIDR.",
+      "dropdownConfig": {
+        "promptTemplate": "Required Subnet Name: [Target_A]\nMinimum Subnet Prefix Size: [Target_B]\nMinimum Bastion SKU supporting native CLI ssh/tunnel + peering: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Subnet Name",
+            "options": ["AzureBastionSubnet", "GatewaySubnet", "snet-bastion-hub"],
+            "correct": "AzureBastionSubnet"
+          },
+          {
+            "id": "Target_B",
+            "label": "Minimum CIDR",
+            "options": ["/26", "/27", "/28", "/29"],
+            "correct": "/26"
+          },
+          {
+            "id": "Target_C",
+            "label": "Bastion SKU",
+            "options": ["Standard", "Basic", "Developer"],
+            "correct": "Standard"
+          }
+        ]
+      },
+      "answerMarkdown": "`AzureBastionSubnet` MUST be **`/26` or larger**! And **`Basic`** only supports browser HTML5 (no CLI `az network bastion ssh`), while **`Developer`** does not support custom Hub-Spoke VNet peering—so **`Standard`** is required!"
+    },
+    {
+      "id": "hard-ord-07",
+      "difficultyLevel": "hard",
+      "section": "App Service Slots Swap Order",
+      "variantGroup": "vg-hard-slots",
+      "questionType": "reorder",
+      "question": "Order the **4 internal Azure steps** of **`Swap with Preview`** when promoting `staging` -> `production` cleanly without cold-start `500`s.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          { "id": "s1", "text": "Phase 1: Azure copies **Production** sticky slot settings onto the **`staging`** slot and restarts staging worker instances." },
+          { "id": "s2", "text": "Warm-up checks (`WEBSITE_SWAP_WARMUP_PING_PATH`) hit `staging` locally until healthy status codes return." },
+          { "id": "s3", "text": "Verify smoke tests pass against `staging` running with Production settings, then trigger **Complete Swap**." },
+          { "id": "s4", "text": "Phase 2: Azure atomically switches the Virtual IP (`VIP`) routing table between `staging` and `production` zero-downtime." },
+          { "id": "d1", "text": "Delete `production` slot DNS records so CNAME TTL `3600s` re-propagates." },
+          { "id": "d2", "text": "Swap VIPs BEFORE applying sticky slot settings or warming up workers." }
+        ],
+        "correctOrder": ["s1", "s2", "s3", "s4"]
+      },
+      "answerMarkdown": "Swap with Preview **applies target sticky settings (`s1`) + runs warm-up (`s2`) BEFORE you approve VIP switch (`s4`)**!"
+    },
+    {
+      "id": "hard-ord-07b",
+      "difficultyLevel": "hard",
+      "section": "App Service Slots Swap Order",
+      "variantGroup": "vg-hard-slots",
+      "questionType": "single",
+      "question": "After swapping `staging -> production`, users report `503` errors for 45 seconds because workers cold-started under heavy load. Which two App Settings prevent premature VIP cutover?",
+      "options": [
+        { "key": "A", "text": "`WEBSITE_SWAP_WARMUP_PING_PATH` (e.g. `/api/health`) and `WEBSITE_SWAP_WARMUP_PING_STATUSES` (e.g. `200,204`)" },
+        { "key": "B", "text": "`WEBSITE_DNS_SERVER=168.63.129.16` and `WEBSITE_RUN_FROM_PACKAGE=0`" },
+        { "key": "C", "text": "`Always On = Off` paired with `Basic B1` tier slots" },
+        { "key": "D", "text": "`vnetRouteAllEnabled = false` and sticky slot unchecked on `PORT`" }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "`WEBSITE_SWAP_WARMUP_PING_PATH` + `WEBSITE_SWAP_WARMUP_PING_STATUSES` tell Azure to probe your warm-up endpoint repeatedly and hold the VIP swap until healthy responses return!"
+    },
+    {
+      "id": "hard-ord-08",
+      "difficultyLevel": "hard",
+      "section": "Supply Chain & Dependency Confusion",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "An attacker uploads a public npm package `@corp/auth` v99.0.0 causing your CI build to pull malicious code instead of your internal v1.2.0 package. Which **TWO** Azure DevOps / DevSecOps controls defeat Dependency Confusion + protect runtime AKS clusters? *(Select two.)*",
+      "options": [
+        { "key": "A", "text": "Point `.npmrc` exclusively to **ONE private Azure Artifacts feed** (removing public `npmjs.org` direct links) with **Upstream Sources** enabled so private packages take precedence." },
+        { "key": "B", "text": "Enforce **Notation / Cosign signature verification** via **Ratify + Azure Policy / Gatekeeper** admission control on AKS so unsigned/untrusted container images cannot run even via manual `kubectl apply`." },
+        { "key": "C", "text": "Add `npmjs.org` FIRST in `.npmrc` above Azure Artifacts for faster resolution." },
+        { "key": "D", "text": "Enable `ImagePullPolicy: Always` on `:latest` tags in Kubernetes." }
+      ],
+      "correctOptions": ["A", "B"],
+      "answerMarkdown": "Dual-registry configs cause Dependency Confusion—route **solely** through one private Azure Artifacts feed (`A`) and lock runtime deployment with signed digests verified at AKS admission (`B`)."
+    },
+    {
+      "id": "hard-ord-09",
+      "difficultyLevel": "hard",
+      "section": "Storage & RBAC Edge Cases",
+      "variantGroup": "vg-hard-sharedkey",
+      "questionType": "dropdown",
+      "question": "Corporate security policy sets `allowSharedKeyAccess = false` on Storage Account `stprod01`. Which authentication methods SUCCEED vs FAIL?",
+      "dropdownConfig": {
+        "promptTemplate": "1. Azure Portal / CLI browsing blobs using Storage Access Keys (`listKeys`): [Target_A]\n2. User Delegation SAS signed using Microsoft Entra ID (`--as-user --auth-mode login`): [Target_B]\n3. Terraform `azurerm` backend configured with `use_azuread_auth = true` + `Storage Blob Data Contributor`: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Shared Access Key Behavior",
+            "options": ["FAILS (KeyBasedAuthenticationNotPermitted)", "SUCCEEDS for Subscription Owners"],
+            "correct": "FAILS (KeyBasedAuthenticationNotPermitted)"
+          },
+          {
+            "id": "Target_B",
+            "label": "User Delegation SAS Behavior",
+            "options": ["SUCCEEDS (signed by Entra ID, not Storage Key)", "FAILS because ALL SAS tokens are blocked"],
+            "correct": "SUCCEEDS (signed by Entra ID, not Storage Key)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Terraform Entra Auth Behavior",
+            "options": ["SUCCEEDS", "FAILS (requires Account SAS)"],
+            "correct": "SUCCEEDS"
+          }
+        ]
+      },
+      "answerMarkdown": "Super subtle exam trap! Disabling Shared Key Access blocks **Storage Access Keys AND Account/Service SAS signed by keys**, while **Entra OAuth (`use_azuread_auth = true`) AND Entra User Delegation SAS** continue to work!"
+    },
+    {
+      "id": "hard-ord-09b",
+      "difficultyLevel": "hard",
+      "section": "Storage & RBAC Edge Cases",
+      "variantGroup": "vg-hard-sharedkey",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "After setting `allowSharedKeyAccess = false` on `stprod01`, which **TWO** workflows immediately BREAK until migrated to Entra ID? *(Select two.)*",
+      "options": [
+        { "key": "A", "text": "An Azure Function using an `AccountKey=...` connection string in `AzureWebJobsStorage`" },
+        { "key": "B", "text": "A legacy data exporter using a **Service SAS token** generated via the Storage Account primary access key" },
+        { "key": "C", "text": "A Managed Identity holding `Storage Blob Data Reader` authenticating via Entra token" },
+        { "key": "D", "text": "A **User Delegation SAS** issued to a client backed by an Entra ID security principal" }
+      ],
+      "correctOptions": ["A", "B"],
+      "answerMarkdown": "Both **AccountKey connection strings (`A`)** and **Account/Service SAS tokens signed by the Storage Account key (`B`)** fail with `KeyBasedAuthenticationNotPermitted`, whereas Entra Managed Identity (`C`) and User Delegation SAS (`D`) keep working!"
+    },
+    {
+      "id": "hard-ord-10",
+      "difficultyLevel": "hard",
+      "section": "GitOps Drift & Rollback",
+      "variantGroup": "vg-hard-gitops",
+      "questionType": "reorder",
+      "question": "A cluster managed by **Flux v2 GitOps (`prune: true`)** ran into a broken `v3.1.0` deploy. Order the **4 steps** that permanently roll production back to `v3.0.4` without triggering drift reversion.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          { "id": "s1", "text": "Locate the healthy commit pinning `v3.0.4` in the GitOps environment repository." },
+          { "id": "s2", "text": "Run `git revert <bad-commit-sha>` on the target branch (preserving immutable audit history) and pass PR checks." },
+          { "id": "s3", "text": "Flux `source-controller` fetches the new Git commit and `kustomize-controller` reconciles the Deployment back to `v3.0.4`." },
+          { "id": "s4", "text": "Verify pod rollouts converge cleanly and alerts clear." },
+          { "id": "d1", "text": "Run `kubectl rollout undo deployment/app -n prod` directly and skip touching Git." },
+          { "id": "d2", "text": "Manually edit `kubectl edit deploy/app` image tag in production." }
+        ],
+        "correctOrder": ["s1", "s2", "s3", "s4"]
+      },
+      "answerMarkdown": "Any imperative `kubectl` rollback/edit is overwritten within minutes by GitOps reconciliation; **revert the Git commit** so Flux/Argo converges cleanly with audit trail!"
+    },
+    {
+      "id": "hard-ord-11",
+      "difficultyLevel": "hard",
+      "section": "Entra External ID & PIM",
+      "variantGroup": "vg-hard-ca",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "An admin deploys a strict Conditional Access policy: **`All Users -> All Cloud Apps -> Block Access` unless from Corporate Managed Device**, forgetting **Break-Glass Emergency Accounts**. Right after enabling it, Intune compliance service hiccups globally. Which **TWO** truths apply? *(Select two.)*",
+      "options": [
+        { "key": "A", "text": "Even Global Administrators get locked out of the Entra Portal unless **two cloud-only emergency Break-Glass accounts** (with FIDO2/long random passwords, excluded from CA) were excluded." },
+        { "key": "B", "text": "Always test major Conditional Access rules in **`Report-only` mode** first using Sign-in Logs before switching to `On`." },
+        { "key": "C", "text": "Conditional Access never affects users holding Subscription `Owner` role." },
+        { "key": "D", "text": "Switching `Block` to `B2B Direct Connect` prevents Entra lockouts automatically." }
+      ],
+      "correctOptions": ["A", "B"],
+      "answerMarkdown": "Never lock out your own tenant! Always exclude **break-glass cloud-only accounts (`A`)** and stage changes via **`Report-only` (`B`)** before enforcing."
+    },
+    {
+      "id": "hard-ord-11b",
+      "difficultyLevel": "hard",
+      "section": "Entra External ID & PIM",
+      "variantGroup": "vg-hard-ca",
+      "questionType": "dropdown",
+      "question": "Select the exact **Microsoft Entra External ID** feature needed for each enterprise scenario.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Partner users join **Microsoft Teams Shared Channels** inside your tenant seamlessly **WITHOUT creating Guest user objects** in your directory: [Target_A]\n2. External vendor engineers sign in via **Guest accounts stored inside your directory** subject to periodic **Access Reviews**: [Target_B]\n3. Public retail shoppers log into your custom web app using Google/Facebook credentials inside an isolated **customer tenant**: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Shared Teams Channel (No Guest)",
+            "options": ["B2B direct connect", "B2B collaboration", "External ID for customers"],
+            "correct": "B2B direct connect"
+          },
+          {
+            "id": "Target_B",
+            "label": "Vendor Guest Account + Access Review",
+            "options": ["B2B collaboration", "B2B direct connect", "Entra Domain Services"],
+            "correct": "B2B collaboration"
+          },
+          {
+            "id": "Target_C",
+            "label": "Consumer App Auth",
+            "options": ["External ID for customers", "B2B direct connect", "Entra Connect Sync"],
+            "correct": "External ID for customers"
+          }
+        ]
+      },
+      "answerMarkdown": "**B2B direct connect** = mutual trust with **no guest objects** (`Teams shared channels`); **B2B collaboration** = **Guest accounts** in directory; **External ID for customers** (ex-B2C) = public consumer apps!"
+    },
+    {
+      "id": "hard-ord-12",
+      "difficultyLevel": "hard",
+      "section": "VM Ephemeral Disk & SKU Trap",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "A stateful cache service was configured on `/mnt/cache` (`/dev/sdb`) of a **`Standard_D4s_v3`** VM. When an engineer resizes the VM to **`Standard_D8s_v5`** to double vCPUs, TWO catastrophic things happen. Select BOTH accurate failures.",
+      "options": [
+        { "key": "A", "text": "Resizing/deallocating wipes the **ephemeral local temp disk (`/dev/sdb` / `/mnt`)** permanently — any unbacked files in `/mnt/cache` are lost." },
+        { "key": "B", "text": "`Standard_D8s_v5` (unlike `D8ds_v5`) has **NO local temporary disk at all**, so `/mnt` disappears completely unless a persistent Managed Data Disk was used!" },
+        { "key": "C", "text": "Resizing automatically strips Azure Managed OS Disks of Platform-Managed Encryption." },
+        { "key": "D", "text": "`v5` SKUs drop support for Premium SSD Managed Disks even with the `s` letter." }
+      ],
+      "correctOptions": ["A", "B"],
+      "answerMarkdown": "Dual exam trap! First, local temp storage is **ephemeral** (`A`). Second, on `v5` SKUs, **`Ds_v5` lacks a temp disk** — only **`Dds_v5`** (`d` = local disk!) includes a local NVMe temp disk (`B`)!"
+    }
+  ]
+}

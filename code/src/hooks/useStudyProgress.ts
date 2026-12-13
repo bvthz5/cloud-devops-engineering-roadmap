@@ -67,10 +67,12 @@ export function useStudyProgress() {
   }, []);
 
   const setMcqChoice = useCallback((compositeId: string, optionKey: string) => {
-    setState((prev) => ({
-      ...prev,
-      mcqChoices: { ...prev.mcqChoices, [compositeId]: optionKey },
-    }));
+    setState((prev) => {
+      const next = { ...prev.mcqChoices };
+      if (!optionKey) delete next[compositeId];
+      else next[compositeId] = optionKey;
+      return { ...prev, mcqChoices: next };
+    });
   }, []);
 
   const resetModuleMcqs = useCallback((moduleId: string) => {

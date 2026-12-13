@@ -7,6 +7,38 @@ export interface McqOption {
   text: string;
 }
 
+export type ExamQuestionType = 'single' | 'multi' | 'reorder' | 'dropdown';
+
+export interface ReorderConfig {
+  actions: { id: string; text: string }[];
+  correctOrder: string[];
+  slotCount?: number;
+}
+
+export interface DropdownSlot {
+  id: string;
+  label?: string;
+  options: string[];
+  correct: string;
+}
+
+export interface DropdownConfig {
+  promptTemplate: string;
+  slots: DropdownSlot[];
+}
+
+export interface CaseStudySection {
+  id: string;
+  title: string;
+  markdown: string;
+}
+
+export interface CaseStudyBrief {
+  id: string;
+  title: string;
+  sections: CaseStudySection[];
+}
+
 export interface QAItem {
   id: string;
   number: string;
@@ -17,6 +49,15 @@ export interface QAItem {
   answerMarkdown: string;
   options?: McqOption[];
   correctOption?: string;
+  correctOptions?: string[];
+  selectCount?: number;
+  questionType?: ExamQuestionType;
+  difficultyLevel?: 'easy' | 'hard';
+  variantGroup?: string;
+  examTags?: string[];
+  reorderConfig?: ReorderConfig;
+  dropdownConfig?: DropdownConfig;
+  caseStudy?: CaseStudyBrief;
 }
 
 export interface StudySection {
