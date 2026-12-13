@@ -1060,6 +1060,237 @@ function main() {
     subtitle: 'Deep-dive categorized interview preparation for Docker, Git, and Linux',
     topics: coreTopics,
   });
+  const certificationsRoot = path.join(CODE_ROOT, 'content', 'certifications');
+  const certTopics = [];
+  if (fs.existsSync(certificationsRoot)) {
+    const certMetaMap = {
+      azure: {
+        title: 'Microsoft Azure (AZ-900 · AZ-104 · AZ-400 · AZ-305)',
+        shortTitle: 'Azure Unified Notes, Labs & Exam (AZ-900 · AZ-104 · AZ-400 · AZ-305)',
+        description: 'Single unified Azure certification prep track combining Notes, Production Hands-On Labs & Tough Real-Exam MCQs across AZ-900, AZ-104, AZ-400, and AZ-305.',
+        icon: 'award',
+      },
+      aws: {
+        title: 'AWS (CLF · SAA · DVA · SOA · DOP)',
+        shortTitle: 'AWS Unified Notes, Labs & Exam',
+        description: 'Unified AWS certification study notes, production hands-on labs, and tough exam-grade MCQs.',
+        icon: 'award',
+      },
+      terraform: {
+        title: 'HashiCorp Terraform Associate',
+        shortTitle: 'Terraform Unified Notes, Labs & Exam',
+        description: 'Unified Terraform certification study notes, IaC hands-on labs, and tough exam-grade MCQs.',
+        icon: 'award',
+      },
+    };
+
+    const certDirs = fs
+      .readdirSync(certificationsRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+    for (const certDir of certDirs) {
+      const certTopicId = slugify(certDir.name);
+      const certMeta = certMetaMap[certTopicId] || {
+        title: cleanDisplayTitle(certDir.name),
+        shortTitle: `${cleanDisplayTitle(certDir.name)} Unified Notes, Labs & Exam`,
+        description: `Unified certification study notes, hands-on labs, and exam MCQs for ${cleanDisplayTitle(certDir.name)}.`,
+        icon: 'award',
+      };
+
+      const certPath = path.join(certificationsRoot, certDir.name);
+      const certRelDir = path.relative(REPO_ROOT, certPath).replace(/\\/g, '/');
+      const notesDir = path.join(certPath, 'notes');
+      const labsDir = path.join(certPath, 'labs');
+
+      const noteFiles = collectFilesRecursive(
+        notesDir,
+        (_full, name) => name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
+      );
+      const labFiles = collectFilesRecursive(
+        labsDir,
+        (_full, name) => name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
+      );
+
+      const notes = [];
+      const scenarios = [];
+      const mcqs = [];
+
+      const slug = `cert-${certTopicId}-unified-study-labs-exam`.slice(0, 100);
+      const encodedSlug = encodeURIComponent(slug);
+
+      for (const filePath of noteFiles) {
+        const raw = fs.readFileSync(filePath, 'utf8');
+        const relPath = path.relative(REPO_ROOT, filePath).replace(/\\/g, '/');
+        const docTitle = extractTitle(raw, cleanDisplayTitle(path.basename(filePath)));
+        const cleaned = cleanNoteBody(raw);
+        if (cleaned.length > 20) {
+          const noteId = `note-${notes.length + 1}`;
+          notes.push({
+            id: noteId,
+            title: docTitle,
+            markdown: cleaned,
+            sourcePath: relPath,
+            category: 'note',
+          });
+          registerRoute(relPath, `#/module/${encodedSlug}?tab=notes&item=${noteId}`);
+        }
+      }
+
+      for (const filePath of labFiles) {
+        const raw = fs.readFileSync(filePath, 'utf8');
+        const relPath = path.relative(REPO_ROOT, filePath).replace(/\\/g, '/');
+        const lower = path.basename(filePath).toLowerCase();
+        const docTitle = extractTitle(raw, cleanDisplayTitle(path.basename(filePath)));
+
+        if (lower.includes('mcq') || lower.includes('exam') || lower.includes('quiz')) {
+          const parsed = parseMarkdownQA(raw, 'mcq');
+          for (const it of parsed.items) {
+            if (it.kind === 'mcq') {
+              mcqs.push({
+                ...it,
+                id: `mcq-${mcqs.length + 1}`,
+                number: `Q${mcqs.length + 1}`,
+                kind: 'mcq',
+                _sourcePath: relPath,
+              });
+            }
+          }
+          if (parsed.items.length > 0) {
+            registerRoute(relPath, `#/module/${encodedSlug}?tab=mcq`);
+            continue;
+          }
+        }
+
+        const cleaned = cleanNoteBody(raw);
+        if (cleaned.length > 20) {
+          const scenId = `scen-${scenarios.length + 1}`;
+          scenarios.push({
+            id: scenId,
+            title: docTitle,
+            markdown: cleaned,
+            sourcePath: relPath,
+            category: 'practice',
+          });
+          registerRoute(relPath, `#/module/${encodedSlug}?tab=scenarios&item=${scenId}`);
+        }
+      }
+
+      if (notes.length === 0 && scenarios.length === 0 && mcqs.length === 0) continue;
+
+      registerRoute(certRelDir, `#/module/${encodedSlug}`);
+
+      const payload = {
+        id: slug,
+        slug,
+        title: certMeta.shortTitle,
+        subtitle: `${certMeta.title} • ${notes.length} Notes • ${scenarios.length} Hands-On Labs • ${mcqs.length} Tough Exam MCQs`,
+        collectionId: 'certifications',
+        topicId: certTopicId,
+        topicTitle: certMeta.title,
+        sourcePath: certRelDir,
+        kind: 'study-unit',
+        introMarkdown: '',
+        notes,
+        scenarios,
+        items: [],
+        mcqs,
+      };
+
+      writeModuleFile(slug, payload, certRelDir);
+
+      const searchEntries = [
+        ...notes.map((n, idx) => ({
+          id: `${slug}::${n.id}`,
+          itemId: n.id,
+          moduleId: slug,
+          moduleTitle: certMeta.shortTitle,
+          topicId: certTopicId,
+          topicTitle: certMeta.title,
+          collectionId: 'certifications',
+          number: `Note ${idx + 1}`,
+          question: n.title,
+          difficulty: 'Cert Note',
+          kind: 'study-unit',
+          targetTab: 'notes',
+        })),
+        ...scenarios.map((s, idx) => ({
+          id: `${slug}::${s.id}`,
+          itemId: s.id,
+          moduleId: slug,
+          moduleTitle: certMeta.shortTitle,
+          topicId: certTopicId,
+          topicTitle: certMeta.title,
+          collectionId: 'certifications',
+          number: `Lab ${idx + 1}`,
+          question: s.title,
+          difficulty: 'Cert Lab',
+          kind: 'study-unit',
+          targetTab: 'scenarios',
+        })),
+        ...mcqs.map((m) => ({
+          id: `${slug}::${m.id}`,
+          itemId: m.id,
+          moduleId: slug,
+          moduleTitle: certMeta.shortTitle,
+          topicId: certTopicId,
+          topicTitle: certMeta.title,
+          collectionId: 'certifications',
+          number: m.number,
+          question: m.question,
+          difficulty: 'Exam MCQ',
+          kind: 'mcq',
+          targetTab: 'mcq',
+        })),
+      ];
+
+      searchIndex.push(...searchEntries);
+
+      const unifiedMod = {
+        id: slug,
+        slug,
+        title: certMeta.shortTitle,
+        kind: 'study-unit',
+        order: 1,
+        partIndex: 0,
+        questionCount: mcqs.length,
+        noteCount: notes.length,
+        scenarioCount: scenarios.length,
+        mcqCount: mcqs.length,
+        difficulties: mcqs.length > 0 ? ['Exam MCQ', 'Hands-On Lab'] : ['Hands-On Lab'],
+        sourcePath: certRelDir,
+        dataFile: `data/topics/${slug}.json`,
+      };
+
+      const topicUrl = `#/topic/certifications/${encodeURIComponent(certTopicId)}`;
+      registerRoute(`${certRelDir}/README.md`, topicUrl);
+
+      const readmePath = path.join(certPath, 'README.md');
+      let overviewFile = '';
+      if (fs.existsSync(readmePath)) {
+        const overviewMd = cleanReadmeOverview(fs.readFileSync(readmePath, 'utf8'));
+        if (overviewMd.length > 40) {
+          const ovSlug = `overview-certifications-${certTopicId}`;
+          const readmeRelPath = path.relative(REPO_ROOT, readmePath).replace(/\\/g, '/');
+          writeModuleFile(ovSlug, { id: ovSlug, title: certMeta.title, overviewMarkdown: overviewMd }, readmeRelPath);
+          overviewFile = `data/topics/${ovSlug}.json`;
+        }
+      }
+
+      certTopics.push({
+        id: certTopicId,
+        title: certMeta.title,
+        description: certMeta.description,
+        icon: certMeta.icon,
+        overviewFile,
+        moduleCount: 1,
+        questionCount: unifiedMod.questionCount,
+        noteCount: unifiedMod.noteCount,
+        mcqCount: unifiedMod.mcqCount,
+        modules: [unifiedMod],
+      });
+    }
+  }
 
   // 2. Cloud & DevOps Roadmap Stages 01–23 (Stage 24 separated into its own sidebar section)
   const roadmapRoot = path.join(REPO_ROOT, '01_roadmap');
@@ -1353,6 +1584,15 @@ function main() {
       title: 'DevOps & Cloud Q&A (62 Chapters)',
       subtitle: 'Complete 11-Phase Question & Answer Curriculum covering Networking, Linux, Automation, Cloud & Kubernetes',
       topics: networkingTopics,
+    });
+  }
+
+  if (certTopics.length > 0) {
+    collections.push({
+      id: 'certifications',
+      title: 'Certifications',
+      subtitle: 'Unified certification tracks combining Notes, Hands-On Labs & Tough Real-Exam MCQs (Azure active · AWS & Terraform next)',
+      topics: certTopics,
     });
   }
 

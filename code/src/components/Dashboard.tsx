@@ -42,6 +42,8 @@ function TopicBadgeIcon({ icon }: { icon: string }) {
       return <Flame className={`${cls} text-rose-600`} />;
     case 'network':
       return <Network className={`${cls} text-indigo-600`} />;
+    case 'award':
+      return <Award className={`${cls} text-blue-600`} />;
     default:
       return <Layers className={`${cls} text-slate-600`} />;
   }

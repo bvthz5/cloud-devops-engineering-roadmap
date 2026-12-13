@@ -9,6 +9,7 @@ import {
   Flame,
   Network,
   GraduationCap,
+  Award,
   LayoutDashboard,
   X,
   Search,
@@ -44,6 +45,8 @@ function TopicIcon({ icon }: { icon: string }) {
       return <Flame className={`${cls} text-rose-600`} />;
     case 'network':
       return <Network className={`${cls} text-indigo-600`} />;
+    case 'award':
+      return <Award className={`${cls} text-blue-600`} />;
     default:
       return <Layers className={`${cls} text-slate-600`} />;
   }
@@ -206,6 +209,191 @@ export function Sidebar({
       .filter((col) => col.topics.length > 0);
   }, [catalog, topicFilter, hiddenCollections]);
 
+  const { mainCollections, certCollections } = useMemo(() => {
+    const main = filteredCollections.filter((c) => c.id !== 'certifications');
+    const cert = filteredCollections.filter((c) => c.id === 'certifications');
+    return { mainCollections: main, certCollections: cert };
+  }, [filteredCollections]);
+
+  const { mainAllCollections, certAllCollections } = useMemo(() => {
+    const main = catalog.collections.filter((c) => c.id !== 'certifications');
+    const cert = catalog.collections.filter((c) => c.id === 'certifications');
+    return { mainAllCollections: main, certAllCollections: cert };
+  }, [catalog.collections]);
+
+  const renderSectionToggleButton = (col: Catalog['collections'][number]) => {
+    const isHidden = Boolean(hiddenCollections[col.id]);
+    return (
+      <button
+        key={col.id}
+        type="button"
+        onClick={() => toggleHideCollection(col.id)}
+        className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+          isHidden
+            ? 'text-slate-400 hover:bg-white hover:text-slate-600'
+            : 'bg-white text-slate-800 font-medium border border-slate-200/80 shadow-2xs'
+        }`}
+      >
+        <span className="truncate flex-1">{col.title}</span>
+        {isHidden ? (
+          <EyeOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        ) : (
+          <Eye className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+        )}
+      </button>
+    );
+  };
+
+  const renderCollectionCard = (collection: Catalog['collections'][number], isCertSection = false) => {
+    const isColExpanded =
+      Boolean(expandedCollections[collection.id]) || topicFilter.trim().length > 0;
+    const hasActiveInCollection = collection.topics.some(
+      (t) =>
+        activeTopicKey === `${collection.id}-${t.id}` ||
+        t.modules.some((m) => m.id === activeModuleId)
+    );
+
+    return (
+      <div
+        key={collection.id}
+        className={`rounded-xl border overflow-hidden ${
+          isCertSection
+            ? 'border-blue-200/80 bg-blue-50/25'
+            : 'border-slate-200/70 bg-slate-50/40'
+        }`}
+      >
+        <div
+          className={`flex items-center gap-1 px-2 py-2 ${
+            isCertSection ? 'bg-blue-50/60' : 'bg-slate-50/80'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => toggleCollection(collection.id)}
+            aria-expanded={isColExpanded}
+            className="flex-1 min-w-0 flex items-center gap-1.5 text-left cursor-pointer group"
+          >
+            {isColExpanded ? (
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            )}
+            {isCertSection && <Award className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+            <span
+              className={`text-[11px] font-bold uppercase tracking-wider truncate ${
+                hasActiveInCollection
+                  ? 'text-blue-700'
+                  : isCertSection
+                  ? 'text-blue-900 group-hover:text-blue-700'
+                  : 'text-slate-600 group-hover:text-slate-900'
+              }`}
+              title={collection.title}
+            >
+              {collection.title}
+            </span>
+            <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-white border border-slate-200/80 text-slate-500 tabular-nums shrink-0">
+              {collection.topics.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => toggleHideCollection(collection.id)}
+            aria-label={`Hide ${collection.title}`}
+            title={`Hide ${collection.title}`}
+            className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer shrink-0"
+          >
+            <EyeOff className="w-3 h-3" />
+          </button>
+        </div>
+
+        {isColExpanded && (
+          <div className="p-1.5 space-y-0.5 bg-white border-t border-slate-200/60">
+            {collection.topics.map((topic) => {
+              const topicKey = `${collection.id}-${topic.id}`;
+              const isExpanded =
+                Boolean(expandedTopics[topicKey]) || topicFilter.trim().length > 0;
+              const hasActiveChild =
+                activeTopicKey === topicKey ||
+                topic.modules.some((m) => m.id === activeModuleId);
+              return (
+                <div key={topicKey}>
+                  <button
+                    type="button"
+                    onClick={() => toggleTopic(topicKey)}
+                    aria-expanded={isExpanded}
+                    className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[13px] transition-colors cursor-pointer ${
+                      hasActiveChild
+                        ? 'bg-slate-100 text-slate-900 font-semibold'
+                        : 'text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    )}
+                    <TopicIcon icon={topic.icon} />
+                    <span className="truncate flex-1">{topic.title}</span>
+                    <span className="text-[11px] text-slate-400 tabular-nums shrink-0 font-normal">
+                      {topic.questionCount + (topic.noteCount || 0)}
+                    </span>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="mt-0.5 ml-3.5 pl-2.5 border-l border-slate-200 space-y-0.5 py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectTopic(collection.id, topic.id);
+                          onCloseMobile();
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-left text-xs transition-colors cursor-pointer ${
+                          activeTopicKey === topicKey && !activeModuleId
+                            ? 'bg-blue-50 text-blue-700 font-semibold'
+                            : 'text-blue-600 hover:bg-slate-50 font-medium'
+                        }`}
+                      >
+                        <span className="truncate">
+                          Overview & All Modules ({topic.moduleCount})
+                        </span>
+                      </button>
+
+                      {topic.modules.map((mod) => {
+                        const isActive = mod.id === activeModuleId;
+                        const label = formatModuleShortTitle(mod.title);
+                        return (
+                          <button
+                            key={mod.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectModule(mod.id);
+                              onCloseMobile();
+                            }}
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-left text-xs transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-blue-50 text-blue-700 font-semibold'
+                                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                            }`}
+                          >
+                            <span className="truncate flex-1" title={mod.title}>
+                              {label}
+                            </span>
+                            <KindTag mod={mod} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const content = (
     <div className="flex flex-col h-full bg-white border-r border-slate-200 select-none">
       {/* Workspace Brand */}
@@ -332,28 +520,12 @@ export function Sidebar({
               )}
             </div>
             <div className="space-y-1">
-              {catalog.collections.map((col) => {
-                const isHidden = Boolean(hiddenCollections[col.id]);
-                return (
-                  <button
-                    key={col.id}
-                    type="button"
-                    onClick={() => toggleHideCollection(col.id)}
-                    className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
-                      isHidden
-                        ? 'text-slate-400 hover:bg-white hover:text-slate-600'
-                        : 'bg-white text-slate-800 font-medium border border-slate-200/80 shadow-2xs'
-                    }`}
-                  >
-                    <span className="truncate flex-1">{col.title}</span>
-                    {isHidden ? (
-                      <EyeOff className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    ) : (
-                      <Eye className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
+              {mainAllCollections.map(renderSectionToggleButton)}
+              {certAllCollections.length > 0 && (
+                <div className="pt-1.5 mt-1.5 border-t border-slate-200 space-y-1">
+                  {certAllCollections.map(renderSectionToggleButton)}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -379,144 +551,26 @@ export function Sidebar({
             )}
           </div>
         ) : (
-          filteredCollections.map((collection) => {
-            const isColExpanded =
-              Boolean(expandedCollections[collection.id]) || topicFilter.trim().length > 0;
-            const hasActiveInCollection = collection.topics.some(
-              (t) =>
-                activeTopicKey === `${collection.id}-${t.id}` ||
-                t.modules.some((m) => m.id === activeModuleId)
-            );
+          <>
+            {mainCollections.map((collection) => renderCollectionCard(collection, false))}
 
-            return (
+            {certCollections.length > 0 && (
               <div
-                key={collection.id}
-                className="rounded-xl border border-slate-200/70 bg-slate-50/40 overflow-hidden"
+                className={
+                  mainCollections.length > 0
+                    ? 'pt-3 mt-1 border-t-2 border-slate-200 space-y-2'
+                    : 'space-y-2'
+                }
               >
-                <div className="flex items-center gap-1 px-2 py-2 bg-slate-50/80">
-                  <button
-                    type="button"
-                    onClick={() => toggleCollection(collection.id)}
-                    aria-expanded={isColExpanded}
-                    className="flex-1 min-w-0 flex items-center gap-1.5 text-left cursor-pointer group"
-                  >
-                    {isColExpanded ? (
-                      <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    ) : (
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    )}
-                    <span
-                      className={`text-[11px] font-bold uppercase tracking-wider truncate ${
-                        hasActiveInCollection
-                          ? 'text-blue-700'
-                          : 'text-slate-600 group-hover:text-slate-900'
-                      }`}
-                      title={collection.title}
-                    >
-                      {collection.title}
-                    </span>
-                    <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-white border border-slate-200/80 text-slate-500 tabular-nums shrink-0">
-                      {collection.topics.length}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleHideCollection(collection.id)}
-                    aria-label={`Hide ${collection.title}`}
-                    title={`Hide ${collection.title}`}
-                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer shrink-0"
-                  >
-                    <EyeOff className="w-3 h-3" />
-                  </button>
+                <div className="px-1.5 flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Certification Exam Tracks
+                  </span>
                 </div>
-
-                {isColExpanded && (
-                  <div className="p-1.5 space-y-0.5 bg-white border-t border-slate-200/60">
-                    {collection.topics.map((topic) => {
-                      const topicKey = `${collection.id}-${topic.id}`;
-                      const isExpanded =
-                        Boolean(expandedTopics[topicKey]) || topicFilter.trim().length > 0;
-                      const hasActiveChild =
-                        activeTopicKey === topicKey ||
-                        topic.modules.some((m) => m.id === activeModuleId);
-                      return (
-                        <div key={topicKey}>
-                          <button
-                            type="button"
-                            onClick={() => toggleTopic(topicKey)}
-                            aria-expanded={isExpanded}
-                            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[13px] transition-colors cursor-pointer ${
-                              hasActiveChild
-                                ? 'bg-slate-100 text-slate-900 font-semibold'
-                                : 'text-slate-700 font-medium hover:bg-slate-50 hover:text-slate-900'
-                            }`}
-                          >
-                            {isExpanded ? (
-                              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            ) : (
-                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            )}
-                            <TopicIcon icon={topic.icon} />
-                            <span className="truncate flex-1">{topic.title}</span>
-                            <span className="text-[11px] text-slate-400 tabular-nums shrink-0 font-normal">
-                              {topic.questionCount + (topic.noteCount || 0)}
-                            </span>
-                          </button>
-
-                          {isExpanded && (
-                            <div className="mt-0.5 ml-3.5 pl-2.5 border-l border-slate-200 space-y-0.5 py-0.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onSelectTopic(collection.id, topic.id);
-                                  onCloseMobile();
-                                }}
-                                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-left text-xs transition-colors cursor-pointer ${
-                                  activeTopicKey === topicKey && !activeModuleId
-                                    ? 'bg-blue-50 text-blue-700 font-semibold'
-                                    : 'text-blue-600 hover:bg-slate-50 font-medium'
-                                }`}
-                              >
-                                <span className="truncate">
-                                  Overview & All Modules ({topic.moduleCount})
-                                </span>
-                              </button>
-
-                              {topic.modules.map((mod) => {
-                                const isActive = mod.id === activeModuleId;
-                                const label = formatModuleShortTitle(mod.title);
-                                return (
-                                  <button
-                                    key={mod.id}
-                                    type="button"
-                                    onClick={() => {
-                                      onSelectModule(mod.id);
-                                      onCloseMobile();
-                                    }}
-                                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-left text-xs transition-colors cursor-pointer ${
-                                      isActive
-                                        ? 'bg-blue-50 text-blue-700 font-semibold'
-                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                                    }`}
-                                  >
-                                    <span className="truncate flex-1" title={mod.title}>
-                                      {label}
-                                    </span>
-                                    <KindTag mod={mod} />
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                {certCollections.map((collection) => renderCollectionCard(collection, true))}
               </div>
-            );
-          })
+            )}
+          </>
         )}
 
         {hiddenCount > 0 && filteredCollections.length > 0 && (

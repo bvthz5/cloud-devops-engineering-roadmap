@@ -326,7 +326,8 @@ export function ModuleViewer({
           <span className="text-xs font-semibold text-blue-600">{moduleData.topicTitle}</span>
           <span className="text-xs font-medium text-slate-400">
             {notes.length > 0 && `${notes.length} Study Notes · `}
-            {scenarios.length > 0 && `${scenarios.length} Scenario Guides · `}
+            {scenarios.length > 0 &&
+              `${scenarios.length} ${moduleData.collectionId === 'certifications' ? 'Hands-On Labs' : 'Scenario Guides'} · `}
             {moduleData.items.length > 0 && `${moduleData.items.length} Q&As · `}
             {allMcqs.length > 0 && `${allMcqs.length} MCQs`}
           </span>
@@ -380,7 +381,11 @@ export function ModuleViewer({
                   }`}
                 >
                   <Wrench className="w-3.5 h-3.5" />
-                  <span>Scenarios & Triage ({scenarios.length})</span>
+                  <span>
+                    {moduleData.collectionId === 'certifications'
+                      ? `Hands-On Labs (${scenarios.length})`
+                      : `Scenarios & Triage (${scenarios.length})`}
+                  </span>
                 </button>
               )}
 
@@ -410,7 +415,11 @@ export function ModuleViewer({
                   }`}
                 >
                   <ClipboardCheck className="w-3.5 h-3.5" />
-                  <span>Exam Quiz ({allMcqs.length})</span>
+                  <span>
+                    {moduleData.collectionId === 'certifications'
+                      ? `Exam Quiz (${allMcqs.length})`
+                      : `Exam Quiz (${allMcqs.length})`}
+                  </span>
                 </button>
               )}
             </div>
