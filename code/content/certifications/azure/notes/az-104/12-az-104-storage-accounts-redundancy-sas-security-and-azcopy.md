@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Domain 2: Implement and manage storage (15–20%)* — *Configure access to storage & Configure and manage data in storage accounts* (Account SKUs, Redundancy & Failover, Access Keys, SAS Types & Stored Access Policies, Firewalls/Private Endpoints, Entra Auth, AzCopy & Storage Explorer).
 
-![AZ-104 Storage Architecture: Redundancy, SAS, Blobs and Azure Files](../../../../../assets/certifications/azure/15-az104-storage-redundancy-sas-lifecycle-files.jpg)
+![AZ-104 Storage Architecture: Redundancy, SAS, Blobs and Azure Files](../../../../../../assets/certifications/azure/15-az104-storage-redundancy-sas-lifecycle-files.jpg)
 
 ---
 

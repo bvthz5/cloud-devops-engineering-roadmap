@@ -1,0 +1,2345 @@
+{
+  "title": "AZ-900 Hard Mode — Real Exam Nightmare Bank",
+  "examTrack": "AZ-900",
+  "caseStudies": [
+    {
+      "id": "cs-az900-cloud-migration",
+      "title": "Case Study 1: Contoso Retail Cloud Modernization & Economics",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Business Context & Financial Mandate",
+          "markdown": "Contoso Retail operates an aging leased datacenter facing a **`$1.8M` upfront server refresh**. Leadership wants to shift from **CapEx** to an **OpEx consumption-based model** in Azure while keeping one latency-sensitive **factory-floor inventory controller** running on-premises inside their warehouse.\n\nWorkloads slated for Azure include:\n- **E-commerce Storefront & Checkout** (`store-web`, `orders-sql`, and an order-confirmation worker).\n- **Compliance Receipt Archive (`50 TB`)** currently sitting on an on-premises SAN behind a saturated **`50 Mbps` WAN link**.\n- **Seasonal Call Center (`150` contractors)** working strictly **November through January** on Windows 11 desktops.\n- **Legacy ERP (`vm-erp-01`)** requiring custom Windows Server OS kernel drivers, plus corporate email moving to **Microsoft 365**."
+        },
+        {
+          "id": "architecture",
+          "title": "2. Proposed Cloud Architecture & SLA Baseline",
+          "markdown": "- **Checkout Chain (Single Region, Serial Dependency):** **Azure App Service Standard (`99.95%` SLA)** -> **Azure SQL Database (`99.99%` SLA)** -> **Azure Functions Consumption Plan (`99.95%` SLA)**.\n- **Storage Requirements (`stcontosoprod`):**\n  - Hot product catalog blobs must survive a full primary-region outage **AND** remain **immediately readable** from the secondary region without waiting for Microsoft to trigger failover.\n  - The **`50 TB` historical receipts** are accessed less than once per year, must be retained for **7 years**, can tolerate up to **12 hours** retrieval latency, and must finish migrating into Azure within **5 business days**.\n- **Call Center & Legacy ERP:** Contractors need pooled **multi-session Windows 11** desktops without Contoso managing broker/gateway servers; `vm-erp-01` runs as a lifted **Azure IaaS VM**."
+        },
+        {
+          "id": "requirements",
+          "title": "3. Migration, Availability & Cost Constraints",
+          "markdown": "1. Calculate the true **composite SLA** of the serial checkout chain (executives mistakenly assumed adding Azure SQL at `99.99%` pulls the overall stack up to `99.99%`).\n2. Clarify exact **Shared Responsibility** boundaries across `vm-erp-01` (IaaS), `orders-sql` (PaaS), and Microsoft 365 (SaaS), and identify the correct cloud deployment model given the on-premises warehouse server.\n3. Optimize **OpEx** across predictable 24/7 production workloads vs seasonal 3-month bursts while preventing hidden billing leaks (such as stopping VMs inside the guest OS without deallocating).\n4. Select the exact **data transfer tool**, **storage redundancy**, **blob access tier** (accounting for minimum retention penalties), and **rehydration procedure** when an auditor requests a 2021 receipt stored in Archive tier."
+        }
+      ]
+    },
+    {
+      "id": "cs-az900-governance-security",
+      "title": "Case Study 2: Fabrikam Financial Governance, Identity & Operations",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Organizational Hierarchy & Compliance Mandate",
+          "markdown": "Fabrikam Financial operates commercial banking workloads in **`West Europe`** and **`North Europe`** under a single **Microsoft Entra ID** tenant. Its resource hierarchy is:\n- **Tenant Root Group** -> Management Group **`mg-prod`** -> Subscriptions **`sub-core-banking`** and **`sub-wealth-mgmt`**.\n- Inside `sub-core-banking`: Resource Group **`rg-ledger-prod`** has a **`CanNotDelete`** lock, and **`rg-audit-archive`** has a **`ReadOnly`** lock.\n- A newly acquired **US federal lending subsidiary** must run inside physically isolated US datacenters operated exclusively by screened US personnel with separate billing and endpoints."
+        },
+        {
+          "id": "identity",
+          "title": "2. Identity, Security & Network Posture",
+          "markdown": "- On-premises Active Directory Domain Services syncs employee identities to **Microsoft Entra ID** via **Microsoft Entra Connect**.\n- Security enforces **Zero Trust** (*Verify explicitly, Use least privilege access, Assume breach*): rolling out **Passwordless** auth (FIDO2 / Windows Hello for Business / Authenticator) and **Microsoft Entra Conditional Access** evaluating user risk, IP location, and device compliance.\n- External compliance auditors receive temporary **Guest accounts** via **Microsoft Entra External ID (B2B collaboration)**.\n- **Networking:** `vnet-eu` peers directly to `vnet-hub`, and `vnet-hub` peers directly to `vnet-us` via **Global VNet Peering**. Headquarters connects via **ExpressRoute** with a Site-to-Site VPN backup. Database PaaS endpoints must be reachable via a **private IP inside the VNet** so public internet access can be completely disabled."
+        },
+        {
+          "id": "operations",
+          "title": "3. Cost Governance, Policies & Operational Monitoring",
+          "markdown": "1. An **Azure Policy (`Deny`)** at `mg-prod` restricts all resource deployments strictly to **`West Europe`** and **`North Europe`**. A Subscription **`Owner`** on `sub-core-banking` attempts to deploy a new VM in **`East US`** and delete a storage account inside `rg-ledger-prod`.\n2. Finance applied tag `Department=Treasury` onto `rg-ledger-prod`, expecting all 18 existing resources inside that Resource Group to inherit the tag automatically for Cost Analysis.\n3. A **`Contributor`** on `sub-core-banking` tries to remove the `CanNotDelete` lock on `rg-ledger-prod` during a weekend cleanup.\n4. Operations needs distinct tooling for: **(a)** unauthenticated global Azure outage visibility, **(b)** personalized planned maintenance & service retirement alerts for `sub-core-banking`, **(c)** free proactive cost/reliability recommendations, and **(d)** tracking slow HTTP calls and exceptions inside the banking web API."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "az900-hard-cs1-q1",
+      "caseStudyId": "cs-az900-cloud-migration",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Case Study 1 — SLA, Shared Responsibility & Cloud Models",
+      "questionType": "dropdown",
+      "question": "Using the **Contoso Retail** case study, select the accurate answer for each of the **FOUR** architectural findings.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Approximate **composite SLA** of Contoso's single-region serial checkout chain (`App Service 99.95%` × `Azure SQL 99.99%` × `Functions 99.95%`): [Target_A]\n2. Cloud deployment model created by keeping the warehouse factory controller on-premises while hosting storefront workloads in Azure: [Target_B]\n3. Who is responsible for patching the **Windows Server OS** inside lifted ERP VM `vm-erp-01` (IaaS)? [Target_C]\n4. On **Microsoft 365 (SaaS)**, who owns **Information & Data** governance and endpoint device security? [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Checkout Composite SLA",
+            "options": [
+              "99.99% (highest component wins)",
+              "99.95% (lowest component wins)",
+              "~99.89% (0.9995 × 0.9999 × 0.9995)",
+              "99.963% (average of the three)"
+            ],
+            "correct": "~99.89% (0.9995 × 0.9999 × 0.9995)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Cloud Deployment Model",
+            "options": [
+              "Private cloud",
+              "Hybrid cloud",
+              "Public cloud",
+              "Community cloud"
+            ],
+            "correct": "Hybrid cloud"
+          },
+          {
+            "id": "Target_C",
+            "label": "IaaS OS Patching Owner",
+            "options": [
+              "Microsoft exclusively",
+              "Contoso (the customer)",
+              "Shared equally between Contoso and Microsoft"
+            ],
+            "correct": "Contoso (the customer)"
+          },
+          {
+            "id": "Target_D",
+            "label": "SaaS Data & Endpoint Owner",
+            "options": [
+              "Microsoft exclusively",
+              "Contoso (the customer)",
+              "The third-party ISP"
+            ],
+            "correct": "Contoso (the customer)"
+          }
+        ]
+      },
+      "answerMarkdown": "1. Serial components **multiply**, making composite SLA **lower** than every single component: `0.9995 × 0.9999 × 0.9995 = 0.998900... ≈ 99.89%`.\n2. Combining on-premises datacenter servers with public cloud Azure workloads is a **Hybrid cloud**.\n3. `vm-erp-01` is **IaaS**, so **Contoso** patches the guest OS.\n4. Across **every** cloud model (IaaS, PaaS, and SaaS), **Information & Data**, **Devices**, and **Accounts/Identities** NEVER transfer 100% to Microsoft — Data & Endpoints always stay with **Contoso**."
+    },
+    {
+      "id": "az900-hard-cs1-q2",
+      "caseStudyId": "cs-az900-cloud-migration",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Case Study 1 — Cloud Economics & CapEx vs OpEx",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Contoso's CFO wants to maximize **OpEx** savings after cancelling the `$1.8M` server refresh and eliminate surprise Azure bills across the ERP VM and seasonal call center. Which **TWO** economic statements are **accurate**? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Shutting down `vm-erp-01` from inside the Windows Start Menu (`Stopped` state) immediately stops Azure hourly compute billing."
+        },
+        {
+          "key": "B",
+          "text": "Using a **consumption-based OpEx model** lets Contoso scale seasonal call-center capacity up for November–January and scale back to near-zero in February without buying idle year-round hardware."
+        },
+        {
+          "key": "C",
+          "text": "Purchasing a **1-year or 3-year Azure Reservation** (or Savings Plan) for steady 24/7 production compute (`vm-erp-01` / `store-web`) reduces predictable baseline OpEx compared to Pay-As-You-Go."
+        },
+        {
+          "key": "D",
+          "text": "Uploading `50 TB` of receipts into Azure incurs massive **inbound internet data transfer** fees per gigabyte."
+        },
+        {
+          "key": "E",
+          "text": "Moving to Azure automatically converts every resource into CapEx once a subscription runs longer than 12 months."
+        }
+      ],
+      "correctOptions": [
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "**`B`** and **`C`** are true! Seasonal bursts shine under **consumption-based OpEx** (`B`), while steady 24/7 baselines save up to ~72% via **Reservations / Savings Plans** (`C`). Trap busting: shutting down inside guest OS (`Stopped`) STILL bills compute until **Stopped (Deallocated)** (`A` is false); **inbound** Azure data ingress is generally **free** (`D` is false)."
+    },
+    {
+      "id": "az900-hard-cs1-q3",
+      "caseStudyId": "cs-az900-cloud-migration",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Case Study 1 — Compute, Storage & Migration Mapping",
+      "questionType": "dropdown",
+      "question": "Match each **Contoso Retail** architecture constraint to the exact Azure service, redundancy level, or access tier required.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Pooled **multi-session Windows 11** desktops for 150 seasonal call-center contractors with Microsoft-managed broker/gateway: [Target_A]\n2. Migrate **`50 TB`** from the on-prem SAN into Azure within **5 business days** despite the congested `50 Mbps` WAN link: [Target_B]\n3. Redundancy option for hot catalog blobs requiring survival of a primary region outage **AND immediate secondary-region read access**: [Target_C]\n4. Lowest-cost Blob tier for 7-year compliance receipts tolerating 12h retrieval wait (note: **180-day** minimum early-deletion period): [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Seasonal Desktop Service",
+            "options": [
+              "Azure Virtual Machine Scale Sets",
+              "Azure Virtual Desktop (AVD)",
+              "Azure Container Instances",
+              "Azure Dedicated Host"
+            ],
+            "correct": "Azure Virtual Desktop (AVD)"
+          },
+          {
+            "id": "Target_B",
+            "label": "50 TB 5-Day Migration Tool",
+            "options": [
+              "AzCopy over the 50 Mbps WAN link",
+              "Azure File Sync",
+              "Azure Data Box",
+              "Azure Storage Explorer"
+            ],
+            "correct": "Azure Data Box"
+          },
+          {
+            "id": "Target_C",
+            "label": "Immediate Secondary Read Redundancy",
+            "options": [
+              "GRS (Geo-redundant storage)",
+              "ZRS (Zone-redundant storage)",
+              "RA-GRS or RA-GZRS (Read-access geo-redundant)",
+              "LRS (Locally redundant storage)"
+            ],
+            "correct": "RA-GRS or RA-GZRS (Read-access geo-redundant)"
+          },
+          {
+            "id": "Target_D",
+            "label": "7-Year Receipt Storage Tier",
+            "options": [
+              "Cool tier",
+              "Cold tier",
+              "Archive tier",
+              "Hot tier"
+            ],
+            "correct": "Archive tier"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Azure Virtual Desktop (AVD)** is the only service offering managed **Windows 10/11 Enterprise multi-session**.\n2. At `50 Mbps`, `50 TB` takes **~92+ days** over the WAN — **Azure Data Box** (up to ~80 TB usable per rugged offline appliance) meets the 5-day deadline!\n3. Standard `GRS` does **NOT** permit reading the secondary region until failover — you MUST select **RA-GRS** or **RA-GZRS**.\n4. **Archive tier** provides the lowest storage price for rarely read data tolerating hours of rehydration wait (with a **180-day** minimum retention period)."
+    },
+    {
+      "id": "az900-hard-cs1-q4",
+      "caseStudyId": "cs-az900-cloud-migration",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Case Study 1 — Archive Blob Rehydration Sequence",
+      "questionType": "reorder",
+      "question": "A tax auditor requests a 2021 receipt stored in the **Archive** access tier inside `stcontosoprod`. Because Archive blobs are offline and cannot be downloaded directly, order the **4 accurate steps** to retrieve the receipt cleanly.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "Wait for the asynchronous rehydration process to finish (up to **15 hours** on Standard priority, or under **1 hour** on High priority for objects `<10 GB`)."
+          },
+          {
+            "id": "d1",
+            "text": "Set the Storage Account default tier to `Archive-Online` so all archived blobs stream instantaneously."
+          },
+          {
+            "id": "s1",
+            "text": "Locate the archived blob inside `stcontosoprod` and confirm whether reading via **Copy Blob** (to preserve Archive copy) or **Set Blob Tier** fits audit retention."
+          },
+          {
+            "id": "s4",
+            "text": "Download and deliver the rehydrated receipt from the online tier (`Hot`, `Cool`, or `Cold`) to the auditor."
+          },
+          {
+            "id": "d2",
+            "text": "Switch the Storage Account redundancy from `LRS` to `RA-GRS` so the secondary region reads the Archive blob without rehydration."
+          },
+          {
+            "id": "s2",
+            "text": "Initiate **rehydration** to an online tier (`Hot`, `Cool`, or `Cold`) selecting **Standard** or **High** rehydration priority."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Blobs in **Archive** tier are **offline** — they **cannot** be read or modified directly (even on `RA-GRS`). You must **rehydrate** them to an online tier (`Hot`, `Cool`, or `Cold`) via Copy Blob or Set Blob Tier (`Standard` = up to 15h; `High` = <1h for blobs <10 GB), wait for completion, then read/download!"
+    },
+    {
+      "id": "az900-hard-cs2-q1",
+      "caseStudyId": "cs-az900-governance-security",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Case Study 2 — Sovereign Cloud, Entra ID & Zero Trust",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Evaluate **Fabrikam Financial's** federal subsidiary, Zero Trust rollout, and Entra ID directory architecture. Which **THREE** statements are strictly **accurate**? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "The US federal subsidiary must deploy into **Azure Government**, a physically isolated sovereign cloud instance operated by screened US citizens with separate endpoints and portals."
+        },
+        {
+          "key": "B",
+          "text": "**Microsoft Entra Conditional Access** evaluates real-time signals (user/group, IP location, device compliance, app, and risk) before deciding to allow access, require MFA, or block sign-in."
+        },
+        {
+          "key": "C",
+          "text": "Standard **Microsoft Entra ID** natively serves Active Directory **Group Policy Objects (GPOs)** and **Kerberos** domain-join to Windows Server VMs without any additional service."
+        },
+        {
+          "key": "D",
+          "text": "Under **Zero Trust**, Fabrikam must verify every access request explicitly, enforce least-privilege access, and assume breach rather than trusting traffic simply because it arrives over ExpressRoute."
+        },
+        {
+          "key": "E",
+          "text": "Inviting external auditors via **Entra External ID B2B collaboration** forces Fabrikam to migrate the auditors' corporate Exchange mailboxes into Fabrikam's tenant."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "D"
+      ],
+      "answerMarkdown": "**`A`**, **`B`**, and **`D`** are exact AZ-900 truths! **Azure Government** provides physically isolated sovereign US datacenters (`A`), **Conditional Access** is the Zero Trust signal-to-decision engine (`B`), and **Zero Trust** never implicitly trusts corporate network links like ExpressRoute (`D`). Standard Entra ID does **not** natively provide GPOs/Kerberos (`C` is false — that requires AD DS or Entra Domain Services)."
+    },
+    {
+      "id": "az900-hard-cs2-q2",
+      "caseStudyId": "cs-az900-governance-security",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Case Study 2 — Global Peering & Private Endpoints",
+      "questionType": "single",
+      "question": "In Fabrikam's network (`vnet-eu <-> vnet-hub` and `vnet-hub <-> vnet-us`), engineers expect VMs in `vnet-eu` to automatically ping VMs in `vnet-us` without extra configuration, AND they are debating **Service Endpoints** vs **Private Endpoints** to completely disable public access to their Azure SQL Database. Which statement is **100% accurate**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "VNet peering is automatically transitive across hubs, and Service Endpoints assign a private `10.x.x.x` IP inside the VNet to Azure SQL."
+        },
+        {
+          "key": "B",
+          "text": "VNet peering is **non-transitive** (`vnet-eu` cannot automatically route to `vnet-us` through `vnet-hub` without direct peering or a hub router/NVA), AND **Azure Private Endpoint** (not Service Endpoint) assigns a private IP inside the VNet so public network access can be completely disabled."
+        },
+        {
+          "key": "C",
+          "text": "Global VNet Peering forces all cross-region traffic over the public internet instead of the Microsoft global backbone."
+        },
+        {
+          "key": "D",
+          "text": "Azure Service Endpoints automatically eliminate the PaaS service's public IP address and allow on-premises ExpressRoute hosts to reach it privately."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "Classic double AZ-900 networking trap! **(1)** VNet peering is **non-transitive** (`A <-> B` + `B <-> C` does NOT connect `A` to `C`), though traffic DOES ride the private Microsoft backbone (`C` is false). **(2)** **Private Endpoint** brings the PaaS service into your VNet with a **private IP** (allowing `publicNetworkAccess: Disabled` and on-prem ExpressRoute reachability), whereas a **Service Endpoint** keeps the service's **public IP** and only optimizes routing over the Azure backbone!"
+    },
+    {
+      "id": "az900-hard-cs2-q3",
+      "caseStudyId": "cs-az900-governance-security",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Case Study 2 — Policy vs RBAC vs Locks vs Tags Precedence",
+      "questionType": "dropdown",
+      "question": "Resolve all **FOUR** governance conflicts inside Fabrikam's `sub-core-banking` subscription.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Can the Subscription **`Owner`** deploy a VM into **`East US`** while `mg-prod`'s EU-only **`Deny` Policy** is active? [Target_A]\n2. Can the Subscription **`Owner`** delete a Storage Account inside `rg-ledger-prod` **immediately without removing** the `CanNotDelete` lock first? [Target_B]\n3. Can a **`Contributor`** remove the `CanNotDelete` lock on `rg-ledger-prod` during weekend cleanup? [Target_C]\n4. Do the 18 existing resources inside `rg-ledger-prod` **automatically inherit** the `Department=Treasury` tag applied to the Resource Group? [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Owner vs Deny Policy",
+            "options": [
+              "Yes — Subscription Owner overrides Management Group Policy",
+              "No — Azure Policy Deny blocks even Subscription Owners"
+            ],
+            "correct": "No — Azure Policy Deny blocks even Subscription Owners"
+          },
+          {
+            "id": "Target_B",
+            "label": "Owner vs Active Lock",
+            "options": [
+              "Yes — Owners bypass active Resource Locks automatically",
+              "No — Locks override RBAC; Owner must delete the Lock first"
+            ],
+            "correct": "No — Locks override RBAC; Owner must delete the Lock first"
+          },
+          {
+            "id": "Target_C",
+            "label": "Contributor Removing Lock",
+            "options": [
+              "Yes — Contributor can manage locks on any Resource Group",
+              "No — Only Owner and User Access Administrator can manage locks"
+            ],
+            "correct": "No — Only Owner and User Access Administrator can manage locks"
+          },
+          {
+            "id": "Target_D",
+            "label": "Automatic Tag Inheritance",
+            "options": [
+              "Yes — Resource Group tags inherit automatically within 15 minutes",
+              "No — Tags NEVER inherit natively (use Azure Policy Modify)"
+            ],
+            "correct": "No — Tags NEVER inherit natively (use Azure Policy Modify)"
+          }
+        ]
+      },
+      "answerMarkdown": "**ALL FOUR ARE NO!**\n1. **Azure Policy `Deny`** blocks even `Owner`s.\n2. **Resource Locks** override RBAC permissions — even an `Owner` must explicitly remove the lock before deleting.\n3. Only **`Owner`** and **`User Access Administrator`** can create/delete Resource Locks (NOT `Contributor`!).\n4. **Tags NEVER inherit** natively from Subscriptions or Resource Groups."
+    },
+    {
+      "id": "az900-hard-cs2-q4",
+      "caseStudyId": "cs-az900-governance-security",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Case Study 2 — Monitoring, Advisor & Service Health Discrimination",
+      "questionType": "dropdown",
+      "question": "Select the exact Azure monitoring or governance tool Fabrikam Operations must use for each of the **FOUR** operational requirements.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Public, unauthenticated global status view showing major worldwide Azure service incidents: [Target_A]\n2. Personalized portal alerts for **upcoming planned maintenance**, regional incidents, and service retirements affecting `sub-core-banking`: [Target_B]\n3. Free proactive recommendations to right-size idle banking VMs, add availability zones, and improve security score: [Target_C]\n4. Application Performance Management (**APM**) tracking slow HTTP calls, live dependencies, and code exceptions inside the banking web API: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Global Unauthenticated Status",
+            "options": [
+              "Azure Resource Health",
+              "Azure Status",
+              "Azure Advisor",
+              "Azure Activity Log"
+            ],
+            "correct": "Azure Status"
+          },
+          {
+            "id": "Target_B",
+            "label": "Personalized Maintenance & Advisories",
+            "options": [
+              "Azure Service Health",
+              "Azure Status",
+              "Azure Monitor Metrics",
+              "Microsoft Purview"
+            ],
+            "correct": "Azure Service Health"
+          },
+          {
+            "id": "Target_C",
+            "label": "Proactive Optimization Tool",
+            "options": [
+              "Azure Monitor Logs",
+              "Azure Service Health",
+              "Azure Advisor",
+              "Azure Pricing Calculator"
+            ],
+            "correct": "Azure Advisor"
+          },
+          {
+            "id": "Target_D",
+            "label": "Web API APM Telemetry",
+            "options": [
+              "Azure Activity Log",
+              "Azure Resource Health",
+              "Azure Monitor Application Insights",
+              "Microsoft Service Trust Portal"
+            ],
+            "correct": "Azure Monitor Application Insights"
+          }
+        ]
+      },
+      "answerMarkdown": "**Azure Status** = global public outage board (`A`); **Azure Service Health** = personalized view of service issues, planned maintenance, and health advisories for YOUR subscriptions (`B`); **Azure Advisor** = free 5-pillar best-practice advisor (`C`); **Application Insights** = APM telemetry for live app requests, dependencies, and exceptions (`D`)."
+    },
+    {
+      "id": "hard-az900-d1-01",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Shared Responsibility Edge Cases",
+      "questionType": "dropdown",
+      "question": "Evaluate **THREE** subtle Shared Responsibility statements across Azure SQL Database (`PaaS`), SQL Server installed on an Azure VM (`IaaS`), and Microsoft 365 (`SaaS`). *(Select Yes or No for each.)*",
+      "dropdownConfig": {
+        "promptTemplate": "1. On Azure SQL Database (PaaS), Microsoft guarantees schema table encryption keys and user data classification automatically without customer action: [Target_A]\n2. On Microsoft 365 (SaaS), identity/access configuration AND customer data remain either shared or customer-owned rather than 100% Microsoft: [Target_B]\n3. Installing PostgreSQL inside a Linux Azure VM shifts OS and database security patching completely onto Microsoft: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Statement 1",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "No"
+          },
+          {
+            "id": "Target_B",
+            "label": "Statement 2",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "Yes"
+          },
+          {
+            "id": "Target_C",
+            "label": "Statement 3",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "No"
+          }
+        ]
+      },
+      "answerMarkdown": "Statement 1 = **No** (Data classification, schema keys, & access policies stay with YOU!). Statement 2 = **Yes** (Even in SaaS, Data stays yours & Identity/Access is shared!). Statement 3 = **No** (VM = **IaaS**, so OS + installed DB patching stay with YOU!)."
+    },
+    {
+      "id": "hard-az900-d1-02",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Hybrid Cloud & Azure Arc",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Your CTO claims deploying **Azure Arc** lets you centrally run Azure Policy & Defender for Cloud across AWS EC2 nodes AND on-prem VMware VMs without migrating workloads. Which **TWO** statements about non-Azure workload options are **accurate**? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure Arc projects non-Azure servers, Kubernetes clusters, SQL Server, and Azure data services into ARM for unified governance without moving them to Azure datacenters."
+        },
+        {
+          "key": "B",
+          "text": "Azure VMware Solution (AVS) lets you run existing vSphere VMs natively INSIDE Azure datacenters rather than keeping workloads on-prem."
+        },
+        {
+          "key": "C",
+          "text": "Azure Arc automatically converts AWS EC2 CapEx purchases into Azure Reservations billing."
+        },
+        {
+          "key": "D",
+          "text": "Azure VMware Solution eliminates the need for an Azure subscription or virtual networking."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "**Azure Arc (`A`)** governs external servers/K8s where they already sit; **Azure VMware Solution (`B`)** migrates vSphere workloads cleanly into Azure datacenters."
+    },
+    {
+      "id": "hard-az900-d1-03",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "SLA & Parallel Math",
+      "questionType": "single",
+      "question": "An enterprise wraps an **Azure App Service (`99.95%`)** dependency inside a **parallel active-active dual-region topology** behind Azure Front Door (`99.99%`). Given dual-region app redundancy `1 - (1 - 0.9995)^2`, what is the approximate composite availability of the Front Door + Dual-Region App stack?",
+      "options": [
+        {
+          "key": "A",
+          "text": "`~99.9899%` — parallel dual-region App Service pushes app availability to `99.999975%`, making Front Door (`99.99%`) the serial bottleneck (`0.9999 × 0.99999975`)."
+        },
+        {
+          "key": "B",
+          "text": "`99.90%` — two App Service regions in series subtract `0.05%` each."
+        },
+        {
+          "key": "C",
+          "text": "`99.95%` — Front Door automatically increases every single-region App Service SLA without multi-region deployment."
+        },
+        {
+          "key": "D",
+          "text": "`99.9999%` — Front Door and App Service SLAs run in parallel with each other."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Parallel App regions: `1 - (0.0005)^2 = 0.99999975`. Then multiply **in series** with Azure Front Door (`0.9999`): `0.9999 × 0.99999975 ≈ 99.98997%`!"
+    },
+    {
+      "id": "hard-az900-d1-04",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Serverless & Durable State",
+      "questionType": "single",
+      "question": "A DevOps team proposes running an **orchestrated multi-step order workflow** that waits up to **48 hours** for an external partner webhook callback inside **Azure Functions Consumption Plan** using a standard HTTP-triggered function (`sleep(48h)`). Why does this fail catastrophically?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure Functions Consumption Plan has a strict execution timeout (`5 min` default / `10 min` max) and default functions are stateless — you must use **Durable Functions** (checkpoints state without billing idle wait) or **Azure Logic Apps**."
+        },
+        {
+          "key": "B",
+          "text": "Azure Functions only runs Python; webhooks require .NET Core on Windows IaaS VMs."
+        },
+        {
+          "key": "C",
+          "text": "Consumption Plan bills 24/7 fixed monthly CapEx even during idle wait."
+        },
+        {
+          "key": "D",
+          "text": "Standard Azure Functions require deploying Kubernetes nodes beforehand."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Standard Consumption Functions time out after 5–10 minutes and waste CPU billing while sleeping! **Durable Functions** persist workflow state externally and hibernate free while waiting on external webhooks."
+    },
+    {
+      "id": "hard-az900-d1-05",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Scaling & Sustainability Traps",
+      "questionType": "dropdown",
+      "question": "Evaluate **THREE** subtle Cloud Benefits & Scaling edge cases. *(Select True or False.)*",
+      "dropdownConfig": {
+        "promptTemplate": "1. Vertical scaling (resizing VM CPU/RAM) ALWAYS executes with zero VM reboot or downtime on all Azure VM sizes: [Target_A]\n2. Adding Availability Sets guarantees workload survival even if an entire Azure datacenter building loses grid power: [Target_B]\n3. Scalability covers manual capacity growth too, whereas Elasticity specifically describes automated dynamic scaling matching live demand: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Vertical Resize Downtime",
+            "options": [
+              "True",
+              "False"
+            ],
+            "correct": "False"
+          },
+          {
+            "id": "Target_B",
+            "label": "Availability Set Scope",
+            "options": [
+              "True",
+              "False"
+            ],
+            "correct": "False"
+          },
+          {
+            "id": "Target_C",
+            "label": "Scalability vs Elasticity",
+            "options": [
+              "True",
+              "False"
+            ],
+            "correct": "True"
+          }
+        ]
+      },
+      "answerMarkdown": "1 = **False** (Vertical VM resize typically triggers VM reboot/reallocation!). 2 = **False** (Availability Sets span racks in ONE datacenter — **Availability Zones** protect against a full datacenter power loss!). 3 = **True**!"
+    },
+    {
+      "id": "hard-az900-d1-06",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Cloud Economics Traps",
+      "questionType": "single",
+      "question": "A legacy company migrates 40 identical on-premises VMs straight onto Azure IaaS VMs (`lift-and-shift`) and leaves every VM powered ON 24/7 at 100% allocated size with Pay-As-You-Go pricing. Why does their cloud monthly bill EXCEED previous amortized datacenter hardware spend?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Pay-As-You-Go IaaS billed `730 hrs/month` without auto-shutdown, right-sizing, Reservations/Savings Plans, or PaaS modernization wastes OpEx on idle VM capacity (`Provisioned != Utilized`)."
+        },
+        {
+          "key": "B",
+          "text": "Microsoft charges double OpEx fees for inbound network traffic entering Azure."
+        },
+        {
+          "key": "C",
+          "text": "Azure IaaS forces mandatory GZRS replication and Azure Advisor fees."
+        },
+        {
+          "key": "D",
+          "text": "Cloud computing is always CapEx rather than OpEx when using VMs."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Lift-and-shift without **right-sizing, dev/test shutdown schedules, or 1/3-yr commitment plans** bills full PAYG rates 24/7 for idle capacity (`inbound` data transfers are generally free, Advisor is free)."
+    },
+    {
+      "id": "az900-hard-d1-01",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Deployment & Sovereign Cloud Traps",
+      "questionType": "dropdown",
+      "question": "Audit **FOUR** subtle AZ-900 **Cloud Deployment Model & Sovereign Cloud** distinctions.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Can a **Private Cloud** be hosted inside a dedicated third-party off-site datacenter rather than strictly inside your company's own building? [Target_A]\n2. Running production databases in **Microsoft Azure** while simultaneously running analytics workloads in **Amazon AWS** defines which model? [Target_B]\n3. Which independent local operator runs the physically isolated **Microsoft Azure operated by ...** cloud in China? [Target_C]\n4. Which cloud model carries the **highest upfront CapEx** and full physical hardware maintenance responsibility? [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Private Cloud Hosting",
+            "options": [
+              "No — Private cloud must sit inside your own office building",
+              "Yes — Dedicated single-tenant infrastructure on-prem OR hosted off-site"
+            ],
+            "correct": "Yes — Dedicated single-tenant infrastructure on-prem OR hosted off-site"
+          },
+          {
+            "id": "Target_B",
+            "label": "Azure + AWS Model",
+            "options": [
+              "Hybrid cloud",
+              "Multi-cloud",
+              "Private cloud"
+            ],
+            "correct": "Multi-cloud"
+          },
+          {
+            "id": "Target_C",
+            "label": "Azure China Operator",
+            "options": [
+              "Microsoft Global Operations",
+              "21Vianet",
+              "Azure Government Federal"
+            ],
+            "correct": "21Vianet"
+          },
+          {
+            "id": "Target_D",
+            "label": "Highest CapEx Model",
+            "options": [
+              "Public cloud",
+              "Private cloud",
+              "Multi-cloud"
+            ],
+            "correct": "Private cloud"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Yes** — a Private Cloud is defined by **single-tenant exclusivity**, whether on-premises or hosted by a third-party colocation provider.\n2. Multiple public cloud providers (Azure + AWS/GCP) = **Multi-cloud** (Hybrid = on-prem/private + public).\n3. **Azure China** is independently operated by **21Vianet**.\n4. **Private cloud** carries the highest upfront CapEx & hardware lifecycle responsibility."
+    },
+    {
+      "id": "az900-hard-d1-02",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "VM Deallocation & Consumption Billing Traps",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "A developer finishes testing on an Azure VM (`Standard_D4s_v5` with a `256 GB` Premium SSD Managed Disk and a Static Public IP) and shuts it down using `sudo shutdown -h now` inside Linux, expecting a `$0` monthly bill. Which **TWO** billing realities catch them off guard? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Shutting down from inside the guest OS puts the VM into **`Stopped`** (not `Stopped (Deallocated)`), so **compute vCPU/RAM charges continue 100% until deallocated via Azure Portal/CLI/PowerShell**."
+        },
+        {
+          "key": "B",
+          "text": "Even after properly putting the VM into **`Stopped (Deallocated)`**, the attached **Managed Disk** and reserved **Static Public IP** continue accruing monthly charges."
+        },
+        {
+          "key": "C",
+          "text": "Deallocating a VM deletes its OS Managed Disk automatically to save money."
+        },
+        {
+          "key": "D",
+          "text": "Azure Consumption Model refunds compute charges automatically if guest CPU utilization stayed below 5%."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "Huge AZ-900 billing trap! **`Stopped`** (guest shutdown) keeps the hardware lease active and bills compute (`A`). **`Stopped (Deallocated)`** halts compute billing, **but storage (OS/data disks) and Static Public IPs still bill** (`B`) — and deallocation preserves your Managed OS Disk (`C` is false)."
+    },
+    {
+      "id": "az900-hard-d1-03",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "HA vs Fault Tolerance vs DR vs Predictability",
+      "questionType": "single",
+      "question": "A hospital architect designs an active-passive backup site in a second Azure region that can restore patient database operations within **30 minutes (`RTO`)** with at most **5 minutes of data loss (`RPO`)** if a hurricane destroys the primary region. Which cloud architecture concept is being specifically engineered here, and how does it differ from **High Availability**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Elasticity** — which guarantees zero seconds of downtime during hurricanes."
+        },
+        {
+          "key": "B",
+          "text": "**Disaster Recovery (DR)** — restoring data and operations after a major catastrophic outage within defined RPO/RTO targets, whereas **High Availability (HA)** keeps workloads continuously accessible through local component/zone redundancy during routine faults."
+        },
+        {
+          "key": "C",
+          "text": "**Vertical Scaling** — which replaces the need for cross-region backups."
+        },
+        {
+          "key": "D",
+          "text": "**Cost Predictability** — which guarantees fixed bandwidth bills across all regions."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "**Disaster Recovery (DR)** focuses on **recovering** after a major catastrophe using **RPO** (acceptable data loss) and **RTO** (acceptable recovery time). **High Availability (HA)** focuses on staying online with minimal interruption during routine hardware/rack/zone failures."
+    },
+    {
+      "id": "az900-hard-d1-04",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Shared Responsibility Spectrum Ordering",
+      "questionType": "reorder",
+      "question": "Order these **4 Azure / datacenter deployment patterns** from **MOST customer operational responsibility** (top) to **LEAST customer operational responsibility** (bottom).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "Azure SQL Database (`PaaS`) — Microsoft manages physical hardware, OS, and database engine patching; customer manages data, schema, and access."
+          },
+          {
+            "id": "s1",
+            "text": "On-Premises SQL Server in a company datacenter — customer owns physical security, servers, hypervisor, OS, SQL patching, and data."
+          },
+          {
+            "id": "d1",
+            "text": "Azure SaaS Zero-Responsibility Tier — Microsoft legally owns customer data classification and user passwords."
+          },
+          {
+            "id": "s4",
+            "text": "Microsoft 365 / Dynamics 365 (`SaaS`) — Microsoft manages hardware, OS, and application software; customer owns data, endpoints, and identity governance."
+          },
+          {
+            "id": "s2",
+            "text": "SQL Server installed inside an Azure Virtual Machine (`IaaS`) — Microsoft manages physical datacenter & host; customer manages guest OS and SQL patching."
+          },
+          {
+            "id": "d2",
+            "text": "IaaS Bare-Metal Datacenter Lease — customer physically guards Microsoft's datacenter buildings."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Customer operational burden decreases strictly along: **On-Premises (`s1`) -> IaaS (`s2`) -> PaaS (`s3`) -> SaaS (`s4`)**. Notice that no model ever transfers customer **Data** ownership to Microsoft (`d1` is false)!"
+    },
+    {
+      "id": "az900-hard-d1-05",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "IaaS vs PaaS vs SaaS Nuances",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Which **THREE** statements accurately reflect subtle differences across **IaaS**, **PaaS**, and **SaaS** in Microsoft's Shared Responsibility matrix? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "In **PaaS** (e.g., Azure App Service), you gain faster application deployment without OS patching, **but you give up direct RDP/SSH administrative control over the underlying host OS**."
+        },
+        {
+          "key": "B",
+          "text": "In **PaaS**, **Network Controls** and **Application** responsibilities are **shared** between Microsoft and the customer rather than 100% Microsoft."
+        },
+        {
+          "key": "C",
+          "text": "**IaaS** provides the highest configuration control in public cloud, making it the primary choice for lift-and-shift legacy workloads requiring custom OS kernel drivers."
+        },
+        {
+          "key": "D",
+          "text": "In **IaaS**, Microsoft is responsible for patching vulnerabilities inside the customer's Windows or Linux guest operating system."
+        },
+        {
+          "key": "E",
+          "text": "In **SaaS**, Microsoft assumes 100% responsibility for classifying sensitive customer files and securing employee laptops."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "**`A`**, **`B`**, and **`C`** match Microsoft's exact Shared Responsibility chart! A classic exam blindspot is **`B`**: in PaaS, **Network Controls**, **Applications**, and **Identity/Directory** are **SHARED** responsibilities, not 100% Microsoft!"
+    },
+    {
+      "id": "az900-hard-d1-06",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "SLA Free Tier, Preview & Single-VM Disk Traps",
+      "questionType": "single",
+      "question": "A startup deploys a production API using **Azure App Service Free (`F1`) tier** paired with a **Public Preview** AI add-on, backed by a single standalone Azure VM running on **Standard HDD**. What is the **financially backed SLA** reality of this stack?",
+      "options": [
+        {
+          "key": "A",
+          "text": "The overall stack inherits a minimum `99.9%` Microsoft Baseline SLA automatically."
+        },
+        {
+          "key": "B",
+          "text": "Adding an Azure Tag `SLA=99.99` upgrades Free tier App Service to financially backed uptime."
+        },
+        {
+          "key": "C",
+          "text": "Microsoft pays 100% cash refunds automatically whenever any Preview service restarts."
+        },
+        {
+          "key": "D",
+          "text": "**Free tiers (`F1`) and Public Preview services carry NO financially backed SLA at all**, voiding end-to-end SLA guarantees—and even standalone VMs require **Premium SSD / Ultra Disk** to reach `99.9%` (Standard HDD drops to `95%`)."
+        }
+      ],
+      "correctOption": "D",
+      "answerMarkdown": "**Free tiers** and **Preview features** have **NO SLA** (`0%` financially backed)! Furthermore, single-instance VM SLA depends heavily on disk tier (**Premium SSD / Ultra Disk = `99.9%`**, Standard SSD = `99.5%`, Standard HDD = `95%`), and SLA remedies are issued as **service credits** (not cash refunds) after submitting a claim."
+    },
+    {
+      "id": "az900-hard-d1-07",
+      "examTrack": "AZ-900",
+      "domainId": "D1",
+      "difficultyLevel": "hard",
+      "section": "Cloud Economics & Optimization Lifecycle",
+      "questionType": "reorder",
+      "question": "Order the **4 sound Cloud Economics stages** for an enterprise transitioning from an on-premises datacenter to cost-optimized Azure OpEx without wasting budget on over-provisioned VMs.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s2",
+            "text": "Migrate workloads right-sized to actual utilization (or replatform to PaaS/Serverless) instead of blindly copying peak on-prem hardware specs."
+          },
+          {
+            "id": "s4",
+            "text": "Lock in **1-year or 3-year Azure Reservations / Savings Plans** strictly for the verified steady-state 24/7 baseline compute."
+          },
+          {
+            "id": "d1",
+            "text": "Buy 3-year Reservations for 200% of current peak hardware before measuring actual utilization."
+          },
+          {
+            "id": "s1",
+            "text": "Assess on-premises inventory and model projected Azure monthly spend using **Azure Migrate** and the **Azure Pricing Calculator**."
+          },
+          {
+            "id": "d2",
+            "text": "Disable autoscaling and keep all dev/test VMs running 24/7 so Pay-As-You-Go billing stays predictable."
+          },
+          {
+            "id": "s3",
+            "text": "Enable **elastic autoscaling** for variable traffic spikes plus automated **dev/test shutdown (deallocate)** schedules."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Optimal cloud FinOps order: **Estimate/Assess (`s1`) -> Right-size/Replatform (`s2`) -> Enable elasticity & dev/test deallocation (`s3`) -> Commit Reservations/Savings Plans ONLY after sizing the steady baseline (`s4`)**!"
+    },
+    {
+      "id": "hard-az900-d2-01",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Region Pairs & Exceptions",
+      "questionType": "dropdown",
+      "question": "Test deep **AZ-900 Region Pair & Availability Zone** rules with **THREE** Yes/No checks.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Does `Brazil South` pair bidirectionally with `South Central US` inside the Brazil geography? [Target_A]\n2. Do newer regions such as `Poland Central`, `Italy North`, and `Israel Central` mandate traditional 300-mile region pairs instead of relying on Availability Zones + geo-redundant options? [Target_B]\n3. Does Azure automatically fail over EVERY deployed resource type (including standalone VMs) to its paired region during a regional outage? [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Brazil South Exception",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "No"
+          },
+          {
+            "id": "Target_B",
+            "label": "Newer Regions Rule",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "No"
+          },
+          {
+            "id": "Target_C",
+            "label": "Auto-Failover Myth",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "No"
+          }
+        ]
+      },
+      "answerMarkdown": "**All THREE are NO!** (1) `Brazil South` pairs **one-way** ONLY to `South Central US` (**outside** Brazil geography!). (2) Newer regions (`Italy North`, `Poland Central`, `Israel Central`) operate **without traditional region pairs**, relying on **Availability Zones**! (3) Customers must configure DR/replication for many services (VMs, SQL, etc.)—auto-failover is **not** automatic across every resource!"
+    },
+    {
+      "id": "hard-az900-d2-02",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Hierarchy Limits & RG Rules",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "A Lead Architect designs an enterprise Azure hierarchy. Which **THREE** strict platform rules MUST hold true? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Management Groups support a maximum hierarchy depth of **6 levels** (excluding Tenant Root Group & Subscription level) and up to **10,000** groups per Entra directory."
+        },
+        {
+          "key": "B",
+          "text": "Every Management Group and Subscription can have **only ONE parent** management group."
+        },
+        {
+          "key": "C",
+          "text": "A Resource Group **cannot be renamed** and **cannot be nested** inside another Resource Group."
+        },
+        {
+          "key": "D",
+          "text": "Resource Groups can be nested 3 levels deep when created using Bicep instead of the Portal."
+        },
+        {
+          "key": "E",
+          "text": "Applying a tag at Management Group scope automatically propagates that tag down onto all child VMs."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "Exact AZ-900 limits: **6 levels** + **10,000 cap** (`A`), **single parent** (`B`), and RGs **never nest or rename** (`C`) even via Bicep (`D` fails), and tags **never inherit** (`E` fails)."
+    },
+    {
+      "id": "hard-az900-d2-03",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "ExpressRoute & DNS Subtle Traps",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Your CISO insists: *\"Now that our ExpressRoute circuit is up, ZERO traffic from our Azure workloads can ever touch the public internet, AND we can buy our next `.com` domain directly inside Azure DNS.\"* Which **TWO** corrections must you tell the CISO? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Even with ExpressRoute active, **DNS queries, Certificate Revocation List (CRL) checks, and Azure CDN traffic still travel over the public internet** unless specifically engineered otherwise."
+        },
+        {
+          "key": "B",
+          "text": "**Azure DNS CANNOT purchase/register domain names** — you must register the domain with **App Service Domains** or a 3rd-party registrar first, then delegate DNS hosting to Azure DNS."
+        },
+        {
+          "key": "C",
+          "text": "ExpressRoute encrypts 100% of packets natively with IPsec by default without MACsec or IPsec-over-ER."
+        },
+        {
+          "key": "D",
+          "text": "Azure DNS requires disabling RBAC before hosting Private DNS Zones."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "Official Microsoft Learn exam traps! ExpressRoute still sends **DNS, CRL checks, and CDN** over public internet (`A`), and Azure DNS **cannot register domain names** (`B`)."
+    },
+    {
+      "id": "hard-az900-d2-04",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Storage Tiers, Naming & Queues Traps",
+      "questionType": "dropdown",
+      "question": "Audit **FOUR** subtle Azure Storage architectural constraints.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Minimum length & allowed characters for Storage Account name: [Target_A]\n2. Can **Archive access tier** be set as the **account-level default** tier? [Target_B]\n3. Maximum size of a single message in **Azure Queue Storage**: [Target_C]\n4. Storage Account type required to mount **Azure Files over NFS** protocol: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Naming Rule",
+            "options": [
+              "3-24 chars, lowercase letters & numbers only",
+              "3-63 chars, lowercase + hyphens allowed"
+            ],
+            "correct": "3-24 chars, lowercase letters & numbers only"
+          },
+          {
+            "id": "Target_B",
+            "label": "Archive Account Default?",
+            "options": [
+              "No — Archive is blob-level ONLY (Hot/Cool/Cold can be account-level)",
+              "Yes — Archive works at both account and blob levels"
+            ],
+            "correct": "No — Archive is blob-level ONLY (Hot/Cool/Cold can be account-level)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Queue Message Limit",
+            "options": [
+              "64 KB",
+              "256 KB",
+              "10 MB"
+            ],
+            "correct": "64 KB"
+          },
+          {
+            "id": "Target_D",
+            "label": "NFS Azure Files SKU",
+            "options": [
+              "Premium file shares",
+              "Standard GPv2",
+              "Premium page blobs"
+            ],
+            "correct": "Premium file shares"
+          }
+        ]
+      },
+      "answerMarkdown": "**3–24 lowercase+digits**, **Archive = blob-level ONLY**, **Queue message = max 64 KB**, and **Azure Files NFS = Premium file shares**!"
+    },
+    {
+      "id": "hard-az900-d2-05",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Defense-in-Depth Exact Order",
+      "questionType": "reorder",
+      "question": "Arrange the **7 official Defense-in-Depth layers** in exact **OUTSIDE -> INSIDE** sequence.",
+      "reorderConfig": {
+        "slotCount": 7,
+        "actions": [
+          {
+            "id": "l4",
+            "text": "Network (Subnets, NSGs, segmentation)"
+          },
+          {
+            "id": "l1",
+            "text": "Physical Security (Datacenter guards, hardware)"
+          },
+          {
+            "id": "l6",
+            "text": "Application (Secure code, Key Vault secrets)"
+          },
+          {
+            "id": "l2",
+            "text": "Identity and Access (SSO, MFA, RBAC)"
+          },
+          {
+            "id": "l7",
+            "text": "Data (Encryption at rest & in transit)"
+          },
+          {
+            "id": "l3",
+            "text": "Perimeter (DDoS protection, edge firewalls)"
+          },
+          {
+            "id": "l5",
+            "text": "Compute (VM patching, endpoint protection)"
+          }
+        ],
+        "correctOrder": [
+          "l1",
+          "l2",
+          "l3",
+          "l4",
+          "l5",
+          "l6",
+          "l7"
+        ]
+      },
+      "answerMarkdown": "Microsoft's exact 7 Defense-in-Depth rings from outermost to core: **Physical -> Identity & Access -> Perimeter -> Network -> Compute -> Application -> Data**."
+    },
+    {
+      "id": "hard-az900-d2-06",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Defender for Cloud Multicloud Traps",
+      "questionType": "single",
+      "question": "How does **Microsoft Defender for Cloud** evaluate AWS accounts and on-premises Linux servers, AND which benchmark scores compliance?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Uses **agentless CSPM** for AWS/GCP configuration assessment (plus Defender plans for **EC2 & EKS**), **Azure Arc** for on-prem machines, and scores posture against the **Microsoft Cloud Security Benchmark (MCSB)**."
+        },
+        {
+          "key": "B",
+          "text": "Requires migrating AWS EKS workloads into Azure AKS before viewing any Secure Score recommendations."
+        },
+        {
+          "key": "C",
+          "text": "Only scans Azure Windows VMs and excludes PaaS databases like Azure SQL."
+        },
+        {
+          "key": "D",
+          "text": "Uses Azure Service Health instead of Azure Policy underneath."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Defender for Cloud protects Azure PaaS/data, connects on-prem via **Azure Arc**, assesses AWS/GCP via **agentless CSPM (+ EC2/EKS)**, and benchmarks against **MCSB**."
+    },
+    {
+      "id": "az900-hard-d2-01",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Availability Zone Service Categories",
+      "questionType": "dropdown",
+      "question": "Classify each **Azure Availability Zone** architecture category accurately.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Deploying a VM or Managed Disk explicitly pinned to Zone 1 (`single specific zone`): [Target_A]\n2. Platform automatically replicates data/compute synchronously across multiple zones (`e.g., ZRS, Zone-redundant SQL`): [Target_B]\n3. Services always available across all Azure geographies independent of any single region (`e.g., Entra ID, Azure DNS, Front Door`): [Target_C]\n4. Minimum number of physically separate zones with independent power, cooling, and networking inside any AZ-enabled Azure region: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Pinned Zone Service",
+            "options": [
+              "Zone-redundant service",
+              "Zonal service",
+              "Non-regional service"
+            ],
+            "correct": "Zonal service"
+          },
+          {
+            "id": "Target_B",
+            "label": "Auto Cross-Zone Replication",
+            "options": [
+              "Zonal service",
+              "Non-regional service",
+              "Zone-redundant service"
+            ],
+            "correct": "Zone-redundant service"
+          },
+          {
+            "id": "Target_C",
+            "label": "Region-Independent Services",
+            "options": [
+              "Non-regional services",
+              "Zonal services",
+              "Availability Set services"
+            ],
+            "correct": "Non-regional services"
+          },
+          {
+            "id": "Target_D",
+            "label": "Minimum Zones per AZ Region",
+            "options": [
+              "2 zones",
+              "3 zones",
+              "5 zones"
+            ],
+            "correct": "3 zones"
+          }
+        ]
+      },
+      "answerMarkdown": "Official Microsoft AZ taxonomy: **Zonal** = pinned to a chosen zone; **Zone-redundant** = platform automatically spreads across zones; **Non-regional** = global services like Entra ID, Azure DNS, and Front Door; every AZ-enabled region has **at least 3** physically isolated Availability Zones!"
+    },
+    {
+      "id": "az900-hard-d2-02",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Resource Group Location Metadata Trap",
+      "questionType": "single",
+      "question": "An admin creates Resource Group `rg-global-apps` in **`East US`**, then deploys a production Linux VM into **`West Europe`** and an Azure SQL Database into **`Japan East`** inside `rg-global-apps`. Hours later, the **`East US`** region suffers a complete outage. What happens to the running VM in `West Europe`?",
+      "options": [
+        {
+          "key": "A",
+          "text": "The VM in `West Europe` shuts down immediately because every resource inside a Resource Group runs physically in the Resource Group's region."
+        },
+        {
+          "key": "B",
+          "text": "The deployment was impossible — Azure strictly forbids placing resources from different regions into the same Resource Group."
+        },
+        {
+          "key": "C",
+          "text": "The VM in `West Europe` **keeps running normally** because a Resource Group's region only stores its **metadata** — however, you may be temporarily unable to manage/update `rg-global-apps` metadata while `East US` is down."
+        },
+        {
+          "key": "D",
+          "text": "Azure automatically migrates the Resource Group metadata and VM together into `West US`."
+        }
+      ],
+      "correctOption": "C",
+      "answerMarkdown": "Classic AZ-900 trick question! A Resource Group CAN hold resources located in **different regions** (`B` is false). The RG's region only dictates where **RG metadata** lives — so an `East US` outage won't crash your running VM in `West Europe`, though control-plane updates to `rg-global-apps` could be disrupted (`C`)!"
+    },
+    {
+      "id": "az900-hard-d2-03",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Availability Sets vs Zones & VMSS Traps",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "An operations engineer compares **Availability Sets**, **Availability Zones**, and **Virtual Machine Scale Sets (VMSS)** for mission-critical VMs. Which **TWO** architectural facts are strictly **true**? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Inside an Availability Set, **Fault Domains** isolate VMs across separate physical server racks (shared power/switch), while **Update Domains** stagger Microsoft planned host maintenance reboots."
+        },
+        {
+          "key": "B",
+          "text": "Deploying 2+ VMs across **Availability Zones** achieves a **`99.99%` VM SLA** (protecting against an entire datacenter building failure), exceeding an Availability Set's `99.95%` SLA."
+        },
+        {
+          "key": "C",
+          "text": "An existing standalone VM can be moved directly into an Availability Set live with zero redeployment."
+        },
+        {
+          "key": "D",
+          "text": "Virtual Machine Scale Sets only support vertical CPU resizing and cannot scale out horizontally across Availability Zones."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "**`A`** and **`B`** are exact AZ-900 facts! **Fault Domains** = physical rack power/network isolation (up to 3); **Update Domains** = planned reboot groups (up to 20). **Availability Zones** reach **`99.99%`** VM SLA vs **`99.95%`** for Availability Sets. (You cannot place an existing VM into an Availability Set without recreating it, and VMSS specializes in **horizontal** autoscaling across zones!)"
+    },
+    {
+      "id": "az900-hard-d2-04",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Compute & Containers Discrimination",
+      "questionType": "dropdown",
+      "question": "Select the **best-fit Azure compute service** for each of these **FOUR** nuanced application workloads.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Run a single isolated Linux container for a 4-minute nightly PDF invoice script, billed per second with **zero cluster orchestration**: [Target_A]\n2. Run event-driven containerized microservices with **KEDA / HTTP scale-to-zero** without managing Kubernetes control planes or worker VMs: [Target_B]\n3. Full **Kubernetes API** control plane managing complex multi-container workloads with custom node pools and Helm/kubectl tooling: [Target_C]\n4. Host a managed ASP.NET Core / Node.js web API with built-in **deployment slots**, auto-SSL, and native GitHub CI/CD without containerizing: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Simple 4-Min Single Container",
+            "options": [
+              "Azure Kubernetes Service (AKS)",
+              "Azure Container Instances (ACI)",
+              "Azure Virtual Desktop"
+            ],
+            "correct": "Azure Container Instances (ACI)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Serverless Microservice Containers",
+            "options": [
+              "Azure Container Apps",
+              "Azure Virtual Machine Scale Sets",
+              "Azure Batch"
+            ],
+            "correct": "Azure Container Apps"
+          },
+          {
+            "id": "Target_C",
+            "label": "Full Managed Kubernetes",
+            "options": [
+              "Azure Functions",
+              "Azure Container Instances (ACI)",
+              "Azure Kubernetes Service (AKS)"
+            ],
+            "correct": "Azure Kubernetes Service (AKS)"
+          },
+          {
+            "id": "Target_D",
+            "label": "Managed Web App PaaS",
+            "options": [
+              "Azure App Service",
+              "Azure Container Registry",
+              "Azure Dedicated Host"
+            ],
+            "correct": "Azure App Service"
+          }
+        ]
+      },
+      "answerMarkdown": "**ACI** = fastest single/simple container bursts without orchestration; **Azure Container Apps** = serverless containerized microservices with built-in HTTP/event scale-to-zero; **AKS** = full Kubernetes API & node pool orchestration; **App Service** = turnkey PaaS web apps/APIs with deployment slots."
+    },
+    {
+      "id": "az900-hard-d2-05",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Azure Virtual Desktop (AVD) Trap",
+      "questionType": "single",
+      "question": "A consulting firm wants 40 remote analysts to share just 4 Windows 11 cloud VMs concurrently so they avoid paying for 40 separate VMs, while letting Microsoft manage the connection broker, gateway, and web access infrastructure. Why MUST they choose **Azure Virtual Desktop (AVD)** over standalone Azure Windows 11 VMs?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Standalone Azure VMs cannot run on-premises VPN connections."
+        },
+        {
+          "key": "B",
+          "text": "AVD is the **only** Azure service supporting **Windows 10/11 Enterprise multi-session** (multiple concurrent users sharing one VM) paired with a Microsoft-managed desktop virtualization control plane."
+        },
+        {
+          "key": "C",
+          "text": "AVD eliminates all compute VM charges permanently under Microsoft 365 licenses."
+        },
+        {
+          "key": "D",
+          "text": "AVD only allows accessing desktops from physical Windows laptops and blocks macOS/iOS/browser clients."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "**Windows 10/11 Enterprise multi-session** is exclusive to **Azure Virtual Desktop** (`B`) — dramatically lowering VM count while Microsoft manages the broker/gateway/diagnostics! (You still pay for the Azure compute/storage VMs running session hosts, and AVD works across Windows, macOS, iOS, Android, and HTML5 web browsers.)"
+    },
+    {
+      "id": "az900-hard-d2-06",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Azure Scope Hierarchy Exact Order",
+      "questionType": "reorder",
+      "question": "Arrange the **4 official Azure management scope levels** from **BROADEST (top-down inheritance root)** to **NARROWEST**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "Resource Groups (logical lifecycle containers for resources)"
+          },
+          {
+            "id": "d1",
+            "text": "Availability Zones (physical datacenter fault-isolation zones)"
+          },
+          {
+            "id": "s1",
+            "text": "Management Groups (enterprise governance containers above subscriptions)"
+          },
+          {
+            "id": "s4",
+            "text": "Individual Resources (VMs, Storage Accounts, SQL Databases, VNets)"
+          },
+          {
+            "id": "s2",
+            "text": "Subscriptions (billing, quota, and access boundaries)"
+          },
+          {
+            "id": "d2",
+            "text": "Virtual Networks (private IP address spaces)"
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Azure's exact 4-tier RBAC & Policy inheritance hierarchy is: **Management Groups (`s1`) -> Subscriptions (`s2`) -> Resource Groups (`s3`) -> Individual Resources (`s4`)**. Availability Zones and VNets are physical/networking constructs, NOT management hierarchy scopes."
+    },
+    {
+      "id": "az900-hard-d2-07",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "VPN Gateway vs ExpressRoute Deep Nuances",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Compare **Azure VPN Gateway** and **Azure ExpressRoute** for enterprise hybrid connectivity. Which **THREE** technical statements are strictly **accurate**? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "**VPN Gateway** encrypts traffic inside IPsec/IKE tunnels traversing the **public internet**, whereas **ExpressRoute** routes over a **private dedicated connection** via a connectivity provider."
+        },
+        {
+          "key": "B",
+          "text": "**ExpressRoute** traffic is **NOT encrypted natively by default** — regulated industries requiring link encryption layer IPsec VPN over ExpressRoute or MACsec (on ExpressRoute Direct)."
+        },
+        {
+          "key": "C",
+          "text": "**Route-based** VPN Gateways support dynamic routing, Point-to-Site, VNet-to-VNet, and ExpressRoute coexistence, whereas legacy **Policy-based** VPN Gateways are restricted to static IKEv1 rules."
+        },
+        {
+          "key": "D",
+          "text": "ExpressRoute automatically eliminates all data egress charges across every SKU worldwide."
+        },
+        {
+          "key": "E",
+          "text": "A single Azure VNet can deploy up to 5 separate VPN Gateways simultaneously for load balancing."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "**`A`**, **`B`**, and **`C`** are rock-solid AZ-900 truths! Remember the two massive traps: ExpressRoute is **private, NOT encrypted by default** (`B`), and a single VNet supports **only ONE VPN Gateway** (`E` is false; ExpressRoute Metered plans still charge outbound egress unless using Unlimited Data plans)."
+    },
+    {
+      "id": "az900-hard-d2-08",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Storage Redundancy Copy Counts & Durability",
+      "questionType": "dropdown",
+      "question": "Match each **Azure Storage redundancy option** to its exact copy count, replication topology, and durability guarantee.",
+      "dropdownConfig": {
+        "promptTemplate": "1. **3 synchronous copies** inside a **single datacenter** (`11 nines` / `99.999999999%` durability): [Target_A]\n2. **3 synchronous copies** spread across **3 Availability Zones** in the primary region (`12 nines` durability): [Target_B]\n3. **6 total copies** (`3` sync in one primary datacenter + `3` async in paired region, `16 nines`, secondary **NOT readable** until failover): [Target_C]\n4. **6 total copies** (`3` sync across **3 AZs** in primary + `3` async in paired region, `16 nines`, **secondary readable at any time**): [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "3 Copies Single DC",
+            "options": [
+              "ZRS",
+              "LRS",
+              "GRS"
+            ],
+            "correct": "LRS"
+          },
+          {
+            "id": "Target_B",
+            "label": "3 Copies Across 3 AZs",
+            "options": [
+              "LRS",
+              "GRS",
+              "ZRS"
+            ],
+            "correct": "ZRS"
+          },
+          {
+            "id": "Target_C",
+            "label": "6 Copies (Primary DC + Paired, No Sec Read)",
+            "options": [
+              "RA-GRS",
+              "GRS",
+              "GZRS"
+            ],
+            "correct": "GRS"
+          },
+          {
+            "id": "Target_D",
+            "label": "6 Copies (3 AZs + Paired + Secondary Read)",
+            "options": [
+              "RA-GZRS",
+              "RA-GRS",
+              "GZRS"
+            ],
+            "correct": "RA-GZRS"
+          }
+        ]
+      },
+      "answerMarkdown": "Memorize the exact AZ-900 durability ladder: **LRS** = 3 copies / 1 DC (`11 nines`); **ZRS** = 3 copies / 3 AZs (`12 nines`); **GRS** = 6 copies (`3` in 1 DC + `3` async paired, `16 nines`, secondary unreadable until failover); **RA-GZRS** = 6 copies (`3` across 3 AZs + `3` async paired + **read-access** secondary, `16 nines`)!"
+    },
+    {
+      "id": "az900-hard-d2-09",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Blob Access Tiers Early-Deletion Penalty Math",
+      "questionType": "single",
+      "question": "A data engineer uploads `10 TB` directly into the **Cold** access tier and deletes it after **30 days**. Meanwhile, a second engineer places `5 TB` into the **Archive** tier and deletes it after **45 days**. Which early-deletion billing penalties apply?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Neither incurs a penalty because 30 days satisfies all Azure Storage tiers."
+        },
+        {
+          "key": "B",
+          "text": "Azure blocks deleting blobs entirely until 90 or 180 days have elapsed."
+        },
+        {
+          "key": "C",
+          "text": "Only Archive incurs a penalty; Cold and Hot tiers have zero minimum retention windows."
+        },
+        {
+          "key": "D",
+          "text": "**Both incur prorated early-deletion charges**: **Cold** requires a **90-day** minimum (billed for the remaining **60 days**), and **Archive** requires a **180-day** minimum (billed for the remaining **135 days**)."
+        }
+      ],
+      "correctOption": "D",
+      "answerMarkdown": "Official Azure Blob early-deletion minimums: **Hot = 0 days**, **Cool = 30 days**, **Cold = 90 days**, **Archive = 180 days**! Deleting early is **allowed** (`B` is false), **but** you are billed prorated storage fees for the remaining days (`90 - 30 = 60 days` on Cold; `180 - 45 = 135 days` on Archive)!"
+    },
+    {
+      "id": "az900-hard-d2-10",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Data Movement & Hybrid File Sync Tools",
+      "questionType": "dropdown",
+      "question": "Match each **Azure migration or storage tool** to its exact operational purpose.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Cross-platform desktop **GUI app** (Windows/macOS/Linux) for browsing and uploading blobs, queues, tables, and file shares: [Target_A]\n2. High-performance **command-line utility** engineered for automated parallel blob and file transfers: [Target_B]\n3. Transform an on-premises **Windows Server** into a quick local cache for an **Azure File share** with cloud tiering: [Target_C]\n4. Unified hub to **discover, assess readiness, size costs, and migrate** on-premises VMs, databases, and web apps to Azure: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Cross-Platform Desktop GUI",
+            "options": [
+              "AzCopy",
+              "Azure Storage Explorer",
+              "Azure Data Box"
+            ],
+            "correct": "Azure Storage Explorer"
+          },
+          {
+            "id": "Target_B",
+            "label": "High-Speed Transfer CLI",
+            "options": [
+              "Azure Storage Explorer",
+              "Azure File Sync",
+              "AzCopy"
+            ],
+            "correct": "AzCopy"
+          },
+          {
+            "id": "Target_C",
+            "label": "On-Prem Windows Server File Cache",
+            "options": [
+              "Azure File Sync",
+              "Azure Migrate",
+              "Azure Data Box"
+            ],
+            "correct": "Azure File Sync"
+          },
+          {
+            "id": "Target_D",
+            "label": "Unified Discovery & Migration Hub",
+            "options": [
+              "AzCopy",
+              "Azure Migrate",
+              "Azure File Sync"
+            ],
+            "correct": "Azure Migrate"
+          }
+        ]
+      },
+      "answerMarkdown": "**Azure Storage Explorer** = desktop GUI (uses AzCopy under the hood!); **AzCopy** = fast scriptable CLI; **Azure File Sync** = Windows Server local cache + cloud tiering for Azure Files; **Azure Migrate** = centralized discovery, assessment, and migration hub."
+    },
+    {
+      "id": "az900-hard-d2-11",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Entra ID vs AD DS vs Entra Domain Services",
+      "questionType": "single",
+      "question": "An enterprise lifts-and-shifts a legacy ERP application onto Azure VMs. The ERP requires **LDAP bind, Kerberos/NTLM authentication, and traditional domain-joined Windows servers**, yet IT refuses to deploy and patch their own Windows Server Domain Controller VMs in Azure. Which Microsoft identity service fits cleanly, and why won't standalone **Microsoft Entra ID** suffice?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use **Microsoft Entra ID** alone, because it natively exposes LDAP port 389 and Group Policy Objects out of the box."
+        },
+        {
+          "key": "B",
+          "text": "Use **Microsoft Entra External ID**, which converts Kerberos tickets into consumer Google logins."
+        },
+        {
+          "key": "C",
+          "text": "Use **Microsoft Entra Domain Services**, which delivers managed domain-join, LDAP, Kerberos/NTLM, and GPOs synced from Entra ID without patching Domain Controller VMs — whereas standard Entra ID uses modern web protocols (OAuth 2.0, OIDC, SAML)."
+        },
+        {
+          "key": "D",
+          "text": "Use **Azure Key Vault**, which acts as a managed Active Directory Domain Controller."
+        }
+      ],
+      "correctOption": "C",
+      "answerMarkdown": "Super common AZ-900 identity confusion! Standard **Microsoft Entra ID** is a flat, HTTP/REST cloud identity provider (`OAuth2/OIDC/SAML`) — it has **no** native Kerberos, LDAP, or GPOs. **Microsoft Entra Domain Services** provides those legacy AD capabilities as a Microsoft-managed PaaS inside your VNet!"
+    },
+    {
+      "id": "az900-hard-d2-12",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Conditional Access Signal-to-Decision Pipeline",
+      "questionType": "reorder",
+      "question": "Order the **4 sequential evaluation stages** of a **Microsoft Entra Conditional Access** sign-in enforcement flow.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s2",
+            "text": "Evaluate **Policy Engine Decisions** across all applicable enabled Conditional Access rules for the target cloud app."
+          },
+          {
+            "id": "d1",
+            "text": "Bypass verification automatically whenever the request originates from an internal ExpressRoute corporate IP."
+          },
+          {
+            "id": "s4",
+            "text": "Issue a scoped access token (or deny entry) and record the complete evaluation outcome in **Entra Sign-in Logs**."
+          },
+          {
+            "id": "s1",
+            "text": "Collect real-time **Signals** (user/group membership, IP location, device compliance, target application, and real-time sign-in risk)."
+          },
+          {
+            "id": "s3",
+            "text": "Enforce **Access Controls** — Block access, Grant access only after MFA/passwordless challenge, or require a compliant device."
+          },
+          {
+            "id": "d2",
+            "text": "Apply a `CanNotDelete` Resource Lock to the user's laptop before allowing login."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Conditional Access follows **Signals (`s1`) -> Decision Engine (`s2`) -> Enforcement Controls (`s3`) -> Token Issuance/Denial & Audit Logging (`s4`)**, embodying Zero Trust's *Verify explicitly* rule (never blindly trusting corporate networks!)."
+    },
+    {
+      "id": "az900-hard-d2-13",
+      "examTrack": "AZ-900",
+      "domainId": "D2",
+      "difficultyLevel": "hard",
+      "section": "Data Transfer Tool Scale Progression",
+      "questionType": "reorder",
+      "question": "Order these **4 Azure data ingestion methods** from **SMALLEST / interactive ad-hoc transfers** up to **LARGEST offline petabyte-scale migration**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "**Azure Data Box** — rugged physical appliance shipped via carrier for offline migrations up to `~80 TB` usable per device."
+          },
+          {
+            "id": "s1",
+            "text": "**Azure Portal / Azure Storage Explorer GUI** — interactive ad-hoc uploads of small files or folders."
+          },
+          {
+            "id": "d1",
+            "text": "**Azure DNS Private Resolver** — bulk terabyte file copy utility."
+          },
+          {
+            "id": "s4",
+            "text": "**Azure Data Box Heavy** — rugged self-contained wheeled appliance for massive offline migrations up to `~1 PB` (`~770 TB` usable)."
+          },
+          {
+            "id": "s2",
+            "text": "**AzCopy** — high-throughput parallel command-line transfer over an internet or ExpressRoute network link."
+          },
+          {
+            "id": "d2",
+            "text": "**Azure Advisor** — automated offline hard-drive shipping service."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Scale progression from smallest to massive offline: **Storage Explorer GUI (`s1`) -> AzCopy CLI over network (`s2`) -> Azure Data Box (`~80 TB`, `s3`) -> Azure Data Box Heavy (`~1 PB`, `s4`)**."
+    },
+    {
+      "id": "hard-az900-d3-01",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Cost Alerts & Billing Zones Traps",
+      "questionType": "dropdown",
+      "question": "Audit **FOUR** subtle **AZ-900 Cost Management & Billing** details.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Geographies used by Microsoft specifically for **outbound data egress pricing** (NOT HA zones): [Target_A]\n2. EA Azure Prepayment notifications that fire automatically at **90% and 100%** balance: [Target_B]\n3. Where to define budgets by **consumption usage** (units) in addition to cost ($): [Target_C]\n4. Which calculator was **retired** by Microsoft (replaced by Pricing Calculator + Azure Migrate assessment)? [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Egress Pricing Grouping",
+            "options": [
+              "Billing zones",
+              "Availability zones",
+              "Region pairs"
+            ],
+            "correct": "Billing zones"
+          },
+          {
+            "id": "Target_B",
+            "label": "Prepayment Alert Type",
+            "options": [
+              "Credit alerts",
+              "Department spending quota alerts",
+              "Budget alerts"
+            ],
+            "correct": "Credit alerts"
+          },
+          {
+            "id": "Target_C",
+            "label": "Usage-Based Budget Tool",
+            "options": [
+              "Azure Consumption API",
+              "Azure Portal UI only",
+              "Azure Advisor"
+            ],
+            "correct": "Azure Consumption API"
+          },
+          {
+            "id": "Target_D",
+            "label": "Retired Calculator",
+            "options": [
+              "Total Cost of Ownership (TCO) calculator",
+              "Azure Pricing calculator",
+              "Azure Cost Analysis"
+            ],
+            "correct": "Total Cost of Ownership (TCO) calculator"
+          }
+        ]
+      },
+      "answerMarkdown": "**Billing zones != Availability zones** (`A`); EA Prepayment `90%/100%` = **Credit alerts** (`B`); Usage-based budgets require **Consumption API** (Portal does cost only!) (`C`); **TCO Calculator** is retired (`D`)."
+    },
+    {
+      "id": "hard-az900-d3-02",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Azure Policy vs Purview vs Trust Portal",
+      "questionType": "dropdown",
+      "question": "Evaluate **THREE** Azure Governance & Compliance edge cases. *(Select Yes or No.)*",
+      "dropdownConfig": {
+        "promptTemplate": "1. Applying an Azure Policy enforcing tag `Owner` automatically detects VMs created BEFORE the policy existed as non-compliant: [Target_A]\n2. Service Trust Portal audit PDFs remain downloadable for at least 12 months after publication (or until superseded), accessible anonymously without signing in: [Target_B]\n3. Microsoft Purview maps data lineage across Azure Storage, on-premises SQL Server, AND Amazon S3: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Pre-existing Evaluation",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "Yes"
+          },
+          {
+            "id": "Target_B",
+            "label": "Service Trust Portal Auth",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "No"
+          },
+          {
+            "id": "Target_C",
+            "label": "Purview Cross-Cloud Lineage",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "correct": "Yes"
+          }
+        ]
+      },
+      "answerMarkdown": "1 = **Yes** (Azure Policy audits existing + new resources!). 2 = **No** (`12 months` is true, **but** Service Trust Portal audit documents require **Entra work/school sign-in + accepting Microsoft NDA**!). 3 = **Yes**!"
+    },
+    {
+      "id": "hard-az900-d3-03",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Advisor, Service Health & Monitor Traps",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "During a partial Azure outage affecting two `eastus` VMs, an admin wants to see **whether the crash was caused by Azure platform maintenance or an admin guest-OS reboot**, AND confirm **reusable notifications**. Which **TWO** facts are accurate? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Resource Health** inside Azure Service Health inspects each individual VM and explicitly distinguishes **platform-initiated outages** from **customer-initiated issues**."
+        },
+        {
+          "key": "B",
+          "text": "A single **Action Group** is reusable across **Azure Monitor Alerts, Service Health Alerts, AND Azure Advisor notifications**."
+        },
+        {
+          "key": "C",
+          "text": "Azure Advisor includes a dedicated **Capacity Planning** category alongside Reliability, Security, Performance, Cost, and Operational Excellence."
+        },
+        {
+          "key": "D",
+          "text": "Azure Status gives per-VM root cause diagnostics for your specific subscription."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "**Resource Health (`A`)** diagnoses platform vs user cause per resource, and **Action Groups (`B`)** work across Monitor, Service Health, and Advisor! (`Capacity` is NOT an Advisor category; `Azure Status` is global only.)"
+    },
+    {
+      "id": "hard-az900-d3-04",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Management Tools & IaC Nuances",
+      "questionType": "single",
+      "question": "Which statement accurately contrasts **Azure CLI**, **Azure PowerShell**, **ARM JSON Templates**, and **Bicep**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "All four send authenticated requests through **Azure Resource Manager (ARM)**; CLI & PowerShell are imperative shells while ARM JSON & **Bicep** are declarative idempotent IaC formats."
+        },
+        {
+          "key": "B",
+          "text": "Azure Cloud Shell only runs PowerShell on Windows browsers and cannot execute Bash `az` CLI commands."
+        },
+        {
+          "key": "C",
+          "text": "Bicep skips Azure Resource Manager validation and provisions hardware hypervisors directly."
+        },
+        {
+          "key": "D",
+          "text": "ARM JSON templates cannot run Bash or PowerShell deployment scripts during execution."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Every tool calls the same **ARM control plane** (`A`). Cloud Shell supports **both Bash (`az`) and PowerShell** on any OS browser, and ARM templates CAN invoke deployment scripts when needed."
+    },
+    {
+      "id": "hard-az900-d3-05",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Tags & Policy Auto-Remediation Sequence",
+      "questionType": "reorder",
+      "question": "Resources inside `rg-finance` lack the mandatory `CostCenter=CC900` tag because tags do not inherit automatically. Order the **4 clean steps** to enforce & remediate `CostCenter` automatically via Azure Policy.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "Wait for compliance evaluation on new deployments (auto-tagged during ARM create) and run a **Remediation Task** for pre-existing resources."
+          },
+          {
+            "id": "d1",
+            "text": "Apply `CostCenter=CC900` directly on the Subscription and wait 15 minutes for automatic inheritance."
+          },
+          {
+            "id": "s1",
+            "text": "Assign Built-In Policy **Inherit a tag from the resource group if missing** (`Modify` effect) scoped to Subscription or `rg-finance`."
+          },
+          {
+            "id": "s4",
+            "text": "Verify tags in Cost Analysis (`Cost Management`) now break down `rg-finance` resources under `CostCenter=CC900`."
+          },
+          {
+            "id": "d2",
+            "text": "Place a `ReadOnly` lock on `rg-finance` so Azure Policy overwrites tags."
+          },
+          {
+            "id": "s2",
+            "text": "Ensure the Managed Identity generated for the Policy Assignment holds **Tag Contributor** on the target scope."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Since tags **never inherit natively**, use an Azure Policy with `Modify` effect + Managed Identity (`Tag Contributor`) + **Remediation Task** for existing resources!"
+    },
+    {
+      "id": "hard-az900-d3-06",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "AI Copilot Governance Guardrails",
+      "questionType": "single",
+      "question": "Your operations team adopts **Copilot in Azure** to draft Bicep templates and suggest CLI fixes for production. Management asks what stops an AI-drafted deployment from bypassing corporate compliance boundaries. Which control is authoritative?",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Azure RBAC, Azure Policy (`Deny`/Allowed SKUs/Locations), Resource Locks, and human approval checkpoints** still enforce hard control-plane limits regardless of whether a command came from Copilot, CLI, or Portal."
+        },
+        {
+          "key": "B",
+          "text": "Copilot in Azure runs under a superuser bypass account exempt from Azure Policy."
+        },
+        {
+          "key": "C",
+          "text": "Enabling Copilot automatically replaces Azure RBAC with Service Trust Portal NDA verification."
+        },
+        {
+          "key": "D",
+          "text": "Tag inheritance overrides Management Group `Deny` policies for AI tools."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Official Microsoft Learn guidance: Copilot accelerates drafting and troubleshooting, **but admins remain responsible for validation**, and **ARM RBAC, Azure Policy, Locks, and Activity Auditing enforce boundaries equally on AI-assisted changes**!"
+    },
+    {
+      "id": "az900-hard-d3-01",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Compute Discount Options Discrimination",
+      "questionType": "dropdown",
+      "question": "Select the exact **Azure cost-reduction mechanism** best suited for each of these **FOUR** financial scenarios.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Up to ~72% savings by committing 1 or 3 years to a **specific VM size family in a specific region** for predictable 24/7 ERP servers: [Target_A]\n2. Up to ~65% savings by committing a fixed **hourly dollar spend** flexibly across VMs, App Service, Functions, and Container Instances across regions: [Target_B]\n3. Up to ~90% savings on unused Azure capacity for stateless, interruptible overnight batch rendering (accepting **30-second eviction notice**): [Target_C]\n4. Reuse existing on-premises **Windows Server or SQL Server Software Assurance** licenses to eliminate OS/DB licensing charges in Azure: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Specific Family & Region Commitment",
+            "options": [
+              "Azure Spot Virtual Machines",
+              "Azure Reservations",
+              "Azure Hybrid Benefit"
+            ],
+            "correct": "Azure Reservations"
+          },
+          {
+            "id": "Target_B",
+            "label": "Flexible Cross-Compute Hourly Spend",
+            "options": [
+              "Azure Savings Plan for Compute",
+              "Azure Reservations",
+              "Pay-As-You-Go"
+            ],
+            "correct": "Azure Savings Plan for Compute"
+          },
+          {
+            "id": "Target_C",
+            "label": "Interruptible Unused Capacity",
+            "options": [
+              "Azure Hybrid Benefit",
+              "Azure Savings Plan for Compute",
+              "Azure Spot Virtual Machines"
+            ],
+            "correct": "Azure Spot Virtual Machines"
+          },
+          {
+            "id": "Target_D",
+            "label": "Software Assurance License Reuse",
+            "options": [
+              "Azure Hybrid Benefit",
+              "Azure Reservations",
+              "Azure Spot Virtual Machines"
+            ],
+            "correct": "Azure Hybrid Benefit"
+          }
+        ]
+      },
+      "answerMarkdown": "**Reservations** = highest committed savings (`~72%`) tied to specific VM family/region; **Savings Plan** = flexible hourly dollar commitment (`~65%`) across multiple compute services/regions; **Spot VMs** = up to `~90%` off interruptible capacity (30s eviction warning); **Azure Hybrid Benefit** = stackable Software Assurance license savings!"
+    },
+    {
+      "id": "az900-hard-d3-02",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Data Transfer Ingress vs Egress Billing Trap",
+      "questionType": "single",
+      "question": "A media studio uploads **`10 TB`** of raw video FROM their on-premises studio INTO Azure Blob Storage (`East US`), replicates it across regions, and then streams **`10 TB`** of finished video OUT to public viewers over the internet. Which bandwidth billing statement is **accurate**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Both the `10 TB` inbound upload and `10 TB` outbound internet download are billed at identical per-GB rates."
+        },
+        {
+          "key": "B",
+          "text": "**Inbound data transfers** entering Azure datacenters from the internet are generally **free**, while **outbound data transfers** leaving Azure to the internet are billed based on **Billing Zones** (and cross-region transfers can also incur charges)."
+        },
+        {
+          "key": "C",
+          "text": "Outbound internet downloads are free on all Azure Storage tiers as long as the account uses LRS."
+        },
+        {
+          "key": "D",
+          "text": "Only ExpressRoute connections incur outbound bandwidth fees; standard internet egress is always free."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "Golden AZ-900 bandwidth rule: **Data coming IN (ingress) to Azure datacenters is generally FREE**; **data going OUT (egress) to the internet** is charged by **Billing Zone** (after a small free monthly allowance), and cross-region/cross-AZ traffic can also carry transfer charges."
+    },
+    {
+      "id": "az900-hard-d3-03",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Pricing Calculator vs Cost Management Budgets Traps",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Finance creates a **`$5,000/month` Azure Cost Management Budget** on `sub-dev` and also builds an estimate in the **Azure Pricing Calculator**. Which **TWO** statements are strictly **true**? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "When `sub-dev` hits `$5,000`, an Azure Budget **by itself NEVER automatically stops or deletes running VMs** — it sends alerts and can optionally invoke an **Action Group** (webhook/Logic App/Runbook) to automate shutdown."
+        },
+        {
+          "key": "B",
+          "text": "The **Azure Pricing Calculator** models **estimated future costs** before provisioning — it does NOT pull live usage or actual invoices from your Azure subscription."
+        },
+        {
+          "key": "C",
+          "text": "Azure Budgets can only alert on actual historical spend and cannot trigger on **forecasted** monthly spend."
+        },
+        {
+          "key": "D",
+          "text": "Saving an Azure Pricing Calculator estimate automatically deploys those resources into your default Resource Group."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "**`A`** and **`B`** bust the two most common Cost Management myths! Budgets alert on both **actual AND forecasted** spend (`C` is false) and **never auto-kill resources on their own** unless wired to Action Group automation (`A`). Pricing Calculator is strictly a **pre-deployment estimator** (`B` — use **Cost Analysis** for actual spend!)."
+    },
+    {
+      "id": "az900-hard-d3-04",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Azure Policy Initiatives vs RBAC Boundaries",
+      "questionType": "single",
+      "question": "A compliance officer wants to enforce **35 separate ISO 27001 rules** (allowed regions, HTTPS-only storage, disk encryption, required tags) across 12 subscriptions and track one unified compliance percentage, while restricting junior engineers to read-only access. Which architectural pairing is **exact**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use **Azure RBAC** to enforce allowed regions and HTTPS-only storage, and use **Resource Locks** to grant junior engineers read-only access."
+        },
+        {
+          "key": "B",
+          "text": "Deploy an Azure Policy Initiative to replace Microsoft Entra ID MFA sign-ins."
+        },
+        {
+          "key": "C",
+          "text": "Assign 35 separate `ReadOnly` Resource Locks at the Tenant Root Group."
+        },
+        {
+          "key": "D",
+          "text": "Group the 35 policy definitions into a single **Azure Policy Initiative** assigned at Management Group scope for **resource property compliance**, and assign the built-in **`Reader` Azure RBAC role** to restrict **user actions**."
+        }
+      ],
+      "correctOption": "D",
+      "answerMarkdown": "Never confuse **Azure RBAC** with **Azure Policy**! **RBAC** governs **WHO can perform WHICH actions** (`Reader`, `Contributor`, `Owner`). **Azure Policy** governs **RESOURCE PROPERTIES & compliance state** (allowed SKUs/regions/encryption), and an **Initiative** bundles multiple policy definitions into one assignable compliance goal!"
+    },
+    {
+      "id": "az900-hard-d3-05",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Resource Locks Subtle Traps",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Which **THREE** edge-case behaviors of **Azure Resource Locks** (`CanNotDelete` and `ReadOnly`) routinely trap admins on the AZ-900 exam? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "A **`ReadOnly`** lock on a Storage Account blocks `POST` operations such as **listing Storage Access Keys**, which can immediately break apps expecting to read keys."
+        },
+        {
+          "key": "B",
+          "text": "Locks are **inherited** down the hierarchy (`Subscription -> Resource Group -> Resources`), and when multiple locks apply, the **most restrictive lock (`ReadOnly`)** takes precedence."
+        },
+        {
+          "key": "C",
+          "text": "Only **`Owner`** and **`User Access Administrator`** roles can create or delete Resource Locks — a **`Contributor`** cannot remove them."
+        },
+        {
+          "key": "D",
+          "text": "Applying a `CanNotDelete` lock to a Storage Account prevents users from deleting individual blobs inside a container via the data plane."
+        },
+        {
+          "key": "E",
+          "text": "Resource Locks only restrict changes made in the Azure Portal and are bypassed when running Azure CLI commands."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "**`A`**, **`B`**, and **`C`** are exact AZ-900 gold! Bonus insight on **`D`**: Resource Locks apply strictly to **ARM control-plane** management operations (like deleting the Storage Account itself) — they do **NOT** stop data-plane blob deletions (use **Soft Delete / Immutable WORM Storage** for blob data protection!)."
+    },
+    {
+      "id": "az900-hard-d3-06",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Purview vs Defender vs Sentinel vs Trust Portal",
+      "questionType": "dropdown",
+      "question": "Distinguish these **FOUR** frequently confused Microsoft governance, compliance, and security platforms.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Unified **data governance** family for automated data discovery, sensitive data classification, and cross-cloud data lineage: [Target_A]\n2. Cloud Security Posture Management (**CSPM**), **Secure Score**, and Cloud Workload Protection (**CWP**) across Azure, AWS, and GCP: [Target_B]\n3. Cloud-native **SIEM & SOAR** platform aggregating security logs across your enterprise for threat hunting and automated incident response: [Target_C]\n4. Authenticated Microsoft portal for downloading independent **ISO 27001, SOC 2, and FedRAMP audit reports**: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Data Governance & Lineage",
+            "options": [
+              "Microsoft Sentinel",
+              "Microsoft Purview",
+              "Microsoft Defender for Cloud"
+            ],
+            "correct": "Microsoft Purview"
+          },
+          {
+            "id": "Target_B",
+            "label": "CSPM & Secure Score",
+            "options": [
+              "Microsoft Service Trust Portal",
+              "Microsoft Purview",
+              "Microsoft Defender for Cloud"
+            ],
+            "correct": "Microsoft Defender for Cloud"
+          },
+          {
+            "id": "Target_C",
+            "label": "Cloud-Native SIEM & SOAR",
+            "options": [
+              "Microsoft Sentinel",
+              "Microsoft Defender for Cloud",
+              "Azure Advisor"
+            ],
+            "correct": "Microsoft Sentinel"
+          },
+          {
+            "id": "Target_D",
+            "label": "Compliance Audit Reports",
+            "options": [
+              "Microsoft Purview",
+              "Microsoft Service Trust Portal",
+              "Azure Service Health"
+            ],
+            "correct": "Microsoft Service Trust Portal"
+          }
+        ]
+      },
+      "answerMarkdown": "Never mix these four up on exam day: **Purview** = Data Governance & Lineage; **Defender for Cloud** = CSPM/CWP & Secure Score; **Sentinel** = SIEM/SOAR threat hunting; **Service Trust Portal** = Microsoft's SOC/ISO/FedRAMP audit reports."
+    },
+    {
+      "id": "az900-hard-d3-07",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Azure Cloud Shell Persistence Trap",
+      "questionType": "single",
+      "question": "An engineer opens **Azure Cloud Shell** with mounted storage, saves `main.bicep` inside **`$HOME/clouddrive`**, installs a temporary binary under `/tmp/tool`, and closes the browser. When they reconnect from a tablet two days later, what is preserved?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Both `/tmp/tool` and `$HOME/clouddrive/main.bicep` survive indefinitely because Cloud Shell runs on a dedicated persistent Azure VM."
+        },
+        {
+          "key": "B",
+          "text": "Nothing survives — Cloud Shell wipes `$HOME/clouddrive` every time a browser tab closes."
+        },
+        {
+          "key": "C",
+          "text": "`$HOME/clouddrive/main.bicep` **persists** because it is backed by an **Azure Files share**, while `/tmp/tool` is **wiped** because Cloud Shell runs in a temporary container that recycles after **20 minutes of inactivity**."
+        },
+        {
+          "key": "D",
+          "text": "Cloud Shell cannot be opened from tablets or non-Windows operating systems."
+        }
+      ],
+      "correctOption": "C",
+      "answerMarkdown": "Azure Cloud Shell runs on a **temporary Microsoft-managed container** that terminates after **20 minutes of inactivity** (wiping `/tmp` and machine state), while files stored in **`$HOME` / `clouddrive`** persist across sessions and devices via a mounted **Azure Files share**!"
+    },
+    {
+      "id": "az900-hard-d3-08",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Azure Monitor Pillars Discrimination",
+      "questionType": "dropdown",
+      "question": "Match each **Azure Monitor** capability to the exact telemetry or diagnostic data it collects.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Lightweight **numerical time-series values** sampled at regular intervals for near-real-time CPU/network charts & fast threshold alerts: [Target_A]\n2. Structured/text event and performance records stored in a **Log Analytics workspace** and queried with **KQL**: [Target_B]\n3. Subscription-level **control-plane audit log** showing *who created, modified, or deleted* an Azure resource and when: [Target_C]\n4. Live **Application Performance Management (APM)** tracking web page load times, failed HTTP calls, dependencies, and code exceptions: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Numerical Time-Series Data",
+            "options": [
+              "Azure Activity Log",
+              "Azure Monitor Metrics",
+              "Application Insights"
+            ],
+            "correct": "Azure Monitor Metrics"
+          },
+          {
+            "id": "Target_B",
+            "label": "KQL-Queried Event Records",
+            "options": [
+              "Azure Monitor Logs (Log Analytics)",
+              "Azure Monitor Metrics",
+              "Azure Advisor"
+            ],
+            "correct": "Azure Monitor Logs (Log Analytics)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Who Modified/Deleted Resources",
+            "options": [
+              "Application Insights",
+              "Azure Activity Log",
+              "Azure Service Health"
+            ],
+            "correct": "Azure Activity Log"
+          },
+          {
+            "id": "Target_D",
+            "label": "Live Web App APM",
+            "options": [
+              "Azure Monitor Metrics",
+              "Azure Activity Log",
+              "Application Insights"
+            ],
+            "correct": "Application Insights"
+          }
+        ]
+      },
+      "answerMarkdown": "**Metrics** = fast lightweight numbers; **Logs (Log Analytics)** = rich records queried via **KQL**; **Activity Log** = subscription control-plane audit trail (*who did what to ARM resources*); **Application Insights** = live app-level APM telemetry!"
+    },
+    {
+      "id": "az900-hard-d3-09",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Incident Triage & Service Health Sequence",
+      "questionType": "reorder",
+      "question": "During a sudden outage affecting production VMs in `West Europe`, order the **4 operational triage & alerting steps** from broadest Azure-wide check down to automated future alerting.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "Inspect **Azure Resource Health** on the affected VMs to confirm whether the downtime was **platform-initiated** or **customer-initiated**."
+          },
+          {
+            "id": "d1",
+            "text": "Open the **Azure Pricing Calculator** to download the regional outage Root Cause Analysis (RCA)."
+          },
+          {
+            "id": "s1",
+            "text": "Check **Azure Status** (`status.azure.com`) for a global or broad multi-region Azure platform incident affecting all customers."
+          },
+          {
+            "id": "s4",
+            "text": "Configure a **Service Health Alert** connected to a reusable **Action Group** (email/SMS/webhook) so ops is notified automatically about future outages or planned maintenance."
+          },
+          {
+            "id": "d2",
+            "text": "Place a `ReadOnly` Resource Lock on the downed VMs to force Azure to fail them over automatically."
+          },
+          {
+            "id": "s2",
+            "text": "Open **Azure Service Health** inside the Portal for personalized outage details, updates, and RCA scoped specifically to your subscription and `West Europe`."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Cleanest AZ-900 incident funnel: **Azure Status** (global public view, `s1`) -> **Azure Service Health** (your subscriptions/regions, `s2`) -> **Resource Health** (specific VM platform vs user cause, `s3`) -> **Service Health Alert + Action Group** (proactive future notifications, `s4`)."
+    },
+    {
+      "id": "az900-hard-d3-10",
+      "examTrack": "AZ-900",
+      "domainId": "D3",
+      "difficultyLevel": "hard",
+      "section": "Declarative Bicep & ARM Control Plane Flow",
+      "questionType": "reorder",
+      "question": "Order the **4 accurate stages** that execute when deploying an environment declaratively with **Bicep** through **Azure Resource Manager (ARM)**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "**Azure Resource Manager (ARM)** authenticates the caller via Microsoft Entra ID, enforces **RBAC, Azure Policy, and Locks**, and validates the deployment."
+          },
+          {
+            "id": "s1",
+            "text": "Author concise declarative `.bicep` files defining the desired end-state resources (VNet, Storage Account, App Service)."
+          },
+          {
+            "id": "d1",
+            "text": "Bypass Azure Resource Manager authentication so Bicep sends raw SSH commands directly to Azure host hypervisors."
+          },
+          {
+            "id": "s4",
+            "text": "ARM orchestrates parallel, **idempotent** resource provisioning across Azure Resource Providers (`Microsoft.Network`, `Microsoft.Storage`, `Microsoft.Web`)."
+          },
+          {
+            "id": "s2",
+            "text": "Transpile (compile) the `.bicep` template into standard **ARM JSON** automatically during deployment via Azure CLI, PowerShell, or Bicep CLI."
+          },
+          {
+            "id": "d2",
+            "text": "Use Microsoft Service Trust Portal to compile `.bicep` files into Windows batch scripts."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Bicep is a clean declarative DSL over ARM JSON: **Author `.bicep` (`s1`) -> Transpile to ARM JSON (`s2`) -> ARM authenticates & enforces RBAC/Policy/Locks (`s3`) -> Parallel idempotent provisioning via Resource Providers (`s4`)**!"
+    }
+  ]
+}

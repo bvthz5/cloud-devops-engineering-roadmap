@@ -1,0 +1,2578 @@
+{
+  "title": "AZ-104 Hard Mode — Real Exam Nightmare Bank",
+  "examTrack": "AZ-104",
+  "caseStudies": [
+    {
+      "id": "cs-az104-contoso-netgov",
+      "title": "Case Study 1: Contoso Enterprise Governance, Entra ID & Hub-Spoke Hybrid Network",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Organizational Hierarchy & Governance Rules",
+          "markdown": "Contoso runs **4 Azure subscriptions** under Management Group **`mg-prod-global`**: `sub-hub-net`, `sub-erp-prod`, `sub-legacy-eu`, and `sub-analytics`.\n\n- A built-in **Azure Policy (`Deny`)** assigned at **`mg-prod-global`** blocks Public IP address creation on all NICs/VMs and restricts resource deployments strictly to **`eastus2`** and **`westeurope`**.\n- `AdminA` holds Subscription **`Owner`** on `sub-erp-prod`. Operations engineers must be able to restart VMs across **`sub-erp-prod`** and **`sub-legacy-eu`** without permission to delete VMs or modify RBAC.\n- In Microsoft Entra ID (P2 licensed), Contoso maintains a **Dynamic User Group** (`grp-finance-dyn`) with rule `(user.department -eq \"Finance\") and (user.userType -eq \"Member\")`, an existing security group `grp-helpdesk-legacy` (`isAssignableToRole = false`), and a **Restricted Management Administrative Unit (`au-exec-locked`)** containing C-suite executive accounts."
+        },
+        {
+          "id": "existing",
+          "title": "2. Existing Hub-Spoke Hybrid Network Topology",
+          "markdown": "- **Hub VNet (`vnet-hub`, `10.0.0.0/16`)** in `eastus2` hosts:\n  - **Azure Firewall (`10.0.1.4`)** in `AzureFirewallSubnet`.\n  - **Route-Based ExpressRoute Gateway (`ErGw2AZ`)** + **Route-Based Active/Standby VPN Gateway (`VpnGw2AZ`)** inside **`GatewaySubnet` (`10.0.255.0/26`)**.\n  - Linked **Private DNS Zone** `privatelink.blob.core.windows.net`.\n- **Spoke VNet (`vnet-erp`, `10.10.0.0/16`)** is peered directly to `vnet-hub` (`AllowGatewayTransit: true` on Hub; **`UseRemoteGateways: false`** and **`AllowForwardedTraffic: false`** currently on Spoke).\n- **On-Premises (`192.168.0.0/16`)** connects via an **ExpressRoute circuit** advertising a default route **`0.0.0.0/0`** over BGP alongside `192.168.0.0/16`.\n- **Active Incident:** A junior engineer accidentally attached the Spoke Route Table (`0.0.0.0/0 -> VirtualAppliance 10.0.1.4`, `disableBgpRoutePropagation: true`) to `GatewaySubnet` during testing, causing ExpressRoute and VPN tunnels to drop immediately."
+        },
+        {
+          "id": "requirements",
+          "title": "3. Technical, Security & Resiliency Requirements",
+          "markdown": "1. **`AdminA`** must deploy a temporary jump VM with a Public IP inside **`rg-temp-audit`** under `sub-erp-prod` **without** removing or weakening the global Public IP Deny policy on other resource groups.\n2. Operations engineers need least-privilege VM restart across `sub-erp-prod` and `sub-legacy-eu`, while EMEA helpdesk admins must reset passwords **only** for EMEA staff without touching C-suite accounts in `au-exec-locked`.\n3. VMs in `vnet-erp` (`snet-erp`, `10.10.1.0/24`) must reach on-premises `192.168.10.0/24` through the Hub's ExpressRoute Gateway, **AND** all outbound internet traffic (`0.0.0.0/0`) from `snet-erp` MUST inspect through Azure Firewall (`10.0.1.4`), **never** hairpinning back on-premises over ExpressRoute.\n4. During an ExpressRoute provider fiber cut, hybrid traffic must fail over automatically to the coexisting Site-to-Site VPN tunnel using BGP route preference.\n5. An identity architect wants to assign the Entra **`Helpdesk Administrator`** directory role directly to **`grp-finance-dyn`** (or convert **`grp-helpdesk-legacy`** into a role-assignable group) and asks why a tenant-wide **`User Administrator`** received `Authorization_RequestDenied` when attempting to reset an executive password inside **`au-exec-locked`**."
+        }
+      ]
+    },
+    {
+      "id": "cs-az104-fabrikam-storage-bcdr",
+      "title": "Case Study 2: Fabrikam Healthcare Storage Compliance, File Sync & Business Continuity",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Regulatory Mandate & Storage Landscape",
+          "markdown": "Fabrikam stores HIPAA diagnostic scans and immutable clinical audit logs in **`sthipaa01`** (`GPv2`, **`GZRS`**, `eastus` paired with `westus`, **`allowSharedKeyAccess = false`** enforced by security baseline). Branch clinic Windows Server 2022 host **`FS-CLINIC01`** (`D:\\Scans` NTFS volume) synchronizes patient imaging shares via **Azure File Sync** to an Azure File Share.\n\nCritical SQL/PACS VMs in `eastus` require:\n- Customer-Managed Key (**CMK**) Managed Disk encryption via a **Disk Encryption Set (`des-hipaa`)**.\n- Ransomware-hardened daily backups (**`rsv-backup-east`**) with **Always-On Soft Delete** and **Multi-User Authorization (`MUA`)** backed by an **Azure Resource Guard** in an isolated security-admin subscription.\n- Cross-region disaster recovery (**Azure Site Recovery**) replicating `eastus` VMs to **`westus`**."
+        },
+        {
+          "id": "existing",
+          "title": "2. Active Production Incidents & Misconfigurations",
+          "markdown": "- **Incident 1 (`ReadOnly` Lock Outage):** An admin placed a **`ReadOnly` Resource Lock** on `rg-hipaa-app` to block deletions. Immediately, legacy Azure Functions and Portal diagnostics failed to retrieve storage keys (`listKeys` HTTP 409/403).\n- **Incident 2 (SAS & Archive Failures):** With `allowSharedKeyAccess = false`, developers tried attaching a **Stored Access Policy** to a **User Delegation SAS** (failed validation), and an auditor tried downloading a 4 GB blob in the **`Archive`** tier directly (`BlobArchived` HTTP 409).\n- **Incident 3 (`DES` CMK Validation Failure):** `des-hipaa` in `eastus` points to Key Vault **`kv-cmk-west`** located in **`westus`** (Soft Delete enabled, **Purge Protection disabled**). Disk encryption fails validation immediately.\n- **Incident 4 (WORM Compliance Gap):** The compliance officer found that Subscription `Owner`s can shorten Blob Soft Delete retention from 7 years to 1 day.\n- **Incident 5 (File Sync Tiering Request):** Clinic admins attempted to enable **Cloud Tiering** on `FS-CLINIC01`'s `C:\\` system drive and opened inbound TCP `445` on the corporate firewall for the Azure File Sync agent."
+        },
+        {
+          "id": "requirements",
+          "title": "3. Remediation & Disaster Recovery Requirements",
+          "markdown": "1. Fix Incident 1 while retaining accidental deletion protection, clarify exact SAS/Archive/File Sync rules in Incidents 2 & 5, and restore 4 GB archived blobs in `< 1 hour` when subpoenaed.\n2. Fix Incident 3 (`DES` CMK) and enforce **7-year (2,555-day) WORM immutability** so not even Subscription `Owner`s or Microsoft Support can shorten retention or erase clinical audit blobs.\n3. Document the exact **Customer-Managed Failover** (`az storage account failover`) runbook for `sthipaa01` (`GZRS`) if `eastus` suffers a catastrophic outage before Microsoft initiates failover.\n4. Deploy **Azure VM Backup** and **Azure Site Recovery (ASR)** vaults in the exact required Azure regions and ensure a compromised Subscription `Owner` cannot immediately disable Soft Delete and purge recovery points."
+        }
+      ]
+    },
+    {
+      "id": "cs-az104-tailspin-compute-mon",
+      "title": "Case Study 3: Tailspin Retail Compute, Containers, Load Balancing & Azure Monitor",
+      "sections": [
+        {
+          "id": "overview",
+          "title": "1. Compute, Container & Monitoring Architecture",
+          "markdown": "Tailspin runs a high-traffic retail platform in **`eastus2`** composed of:\n- **`vmss-orders`**: Virtual Machine Scale Set using **Flexible orchestration** spanning **Availability Zones 1, 2, and 3** (`platformFaultDomainCount = 1`) behind an external **Standard Load Balancer** (`1` frontend Public IP, default outbound rules).\n- **`app-checkout`**: Azure App Service (**`P1v3`**) with **`production`** and **`staging`** deployment slots (`14 GB` combined app files + linked Azure SQL database) backed up toward a **firewall-restricted** Storage Account.\n- **`aci-edge-group`**: Azure Container Instances (ACI) Container Group deployed into private subnet `snet-aci` attempting to run both `nginx` (port `80`) and `envoy` (port `80`) with a Public IP.\n- **`aca-payments`**: Azure Container Apps (ACA) workload pulling private images from **`acr-tailspin`** (`Premium`, `adminUserEnabled: false`) requiring `80% / 20%` canary traffic splits and scale-to-zero on Azure Service Bus queue depth."
+        },
+        {
+          "id": "existing",
+          "title": "2. Active Production Outages & Telemetry Gaps",
+          "markdown": "- **Outage 1 (`Swap with Preview` Corruption):** During Phase 1 of **`Swap with Preview`**, QA ran automated checkout write tests against the **`staging`** URL and accidentally inserted test orders directly into the **Production SQL database**!\n- **Outage 2 (App Service Backup & ACI Failures):** Automated App Service Backups fail every night, and `aci-edge-group` fails deployment inside `snet-aci`.\n- **Outage 3 (SNAT Exhaustion & Layer-7 Routing Gap):** During flash sales, `vmss-orders` reports **`Failed SNAT Connections > 0`** calling external payment APIs, AND marketing requires Layer-7 TLS termination, URL path routing (`/api/*` vs `/assets/*`), and OWASP **WAF** protection.\n- **Outage 4 (Silent KQL Alert & Sunday Maintenance Storm):** VMs still run the legacy **MMA (Log Analytics Agent)**. A Log Search Alert (`AppRequests | where ResultCode >= 500 | summarize Failures = count() by bin(TimeGenerated, 5m)`) configured with `Measure = Table rows > 20` **never fires** during 300-error outages, while other alerts page SREs continuously during planned Sunday `02:00–04:00 UTC` patching."
+        },
+        {
+          "id": "requirements",
+          "title": "3. Engineering Cutover Mandates",
+          "markdown": "1. Diagnose `Swap with Preview`, App Service Backup failures, ACI Container Group deployment errors, and VMSS Flexible spreading mechanics.\n2. Configure **`aca-payments`** for passwordless private image pulls from `acr-tailspin`, `80/20` multi-revision canary traffic splitting, and true scale-to-zero (`minReplicas: 0`).\n3. Eliminate `vmss-orders` SNAT exhaustion cleanly AND introduce Layer-7 URL path routing + OWASP WAF inspection.\n4. Migrate `vmss-orders` to **Azure Monitor Agent (AMA) + Data Collection Rules (DCR)**, fix the silent KQL alert, and suppress Sunday `02:00–04:00 UTC` maintenance notifications **without** manually disabling Alert Rules or losing alert history."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "az104-hard-cs1-q1",
+      "caseStudyId": "cs-az104-contoso-netgov",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Policy Exemptions, Custom RBAC & Administrative Units",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "To satisfy **Requirements 1 & 2** in Case Study 1 (let `AdminA` deploy the temporary Public IP jump VM inside `rg-temp-audit` without dropping the global Policy, grant least-privilege VM restart across `sub-erp-prod` and `sub-legacy-eu`, and scope EMEA helpdesk password resets), which **THREE** configurations are required? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Create a Custom RBAC role with `AssignableScopes` listing both `/subscriptions/<sub-erp-prod>` and `/subscriptions/<sub-legacy-eu>`, granting `*/read` and `Microsoft.Compute/virtualMachines/restart/action` (omitting `*/delete` and `Microsoft.Authorization/*`)."
+        },
+        {
+          "key": "B",
+          "text": "Place EMEA users into an **Administrative Unit (`au-emea`)** and assign the EMEA helpdesk group the **`Helpdesk Administrator`** role scoped strictly to **`au-emea`**."
+        },
+        {
+          "key": "C",
+          "text": "Have `AdminA` deploy directly into `rg-temp-audit` because Subscription `Owner` overrides Management Group `Deny` policies automatically."
+        },
+        {
+          "key": "D",
+          "text": "Assign EMEA helpdesk engineers tenant-wide **`User Administrator`** so Administrative Units automatically hide non-EMEA users."
+        },
+        {
+          "key": "E",
+          "text": "Create a scoped **Azure Policy Exemption (`Waived`)** on **`rg-temp-audit`** for the Public IP Deny policy assignment (because Subscription `Owner` does NOT bypass Azure Policy `Deny`)."
+        },
+        {
+          "key": "F",
+          "text": "Assign the built-in **`Virtual Machine Contributor`** role at `mg-prod-global` because it blocks VM deletion by default."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "E"
+      ],
+      "answerMarkdown": "- **Policy Exemption (`Waived`):** Subscription `Owner` NEVER overrides an Azure Policy `Deny` effect — only a scoped **Policy Exemption** on `rg-temp-audit` allows the temporary jump VM Public IP safely.\n- **Custom RBAC Role:** Custom RBAC roles accept multiple subscription IDs (or a parent Management Group) in `AssignableScopes` and scope permissions strictly to `Microsoft.Compute/virtualMachines/restart/action` (unlike built-in `Virtual Machine Contributor`, which also permits VM deletion!).\n- **Administrative Units:** Scoping `Helpdesk Administrator` to **`au-emea`** isolates password resets to EMEA staff only without granting tenant-wide `User Administrator` blast radius."
+    },
+    {
+      "id": "az104-hard-cs1-q2",
+      "caseStudyId": "cs-az104-contoso-netgov",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Hub-Spoke Peering, UDR vs BGP & GatewaySubnet",
+      "questionType": "dropdown",
+      "question": "Resolve Contoso's **Active Incident** and satisfy **Requirement 3** (`snet-erp` reaches `192.168.10.0/24` over ExpressRoute while forcing `0.0.0.0/0` through Azure Firewall `10.0.1.4`). Select the exact configuration for each slot.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Required peering flags on `vnet-erp -> vnet-hub` to use Hub Gateway and Hub Firewall: [Target_A]\n2. Required Route Table configuration attached to `snet-erp` (`10.10.1.0/24`): [Target_B]\n3. Why attaching the `0.0.0.0/0 -> 10.0.1.4` Route Table to `GatewaySubnet` dropped ExpressRoute & VPN tunnels: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Spoke Peering Flags",
+            "options": [
+              "Deploy a second ExpressRoute Gateway directly inside vnet-erp",
+              "Set UseRemoteGateways: true AND AllowForwardedTraffic: true",
+              "Set AllowGatewayTransit: true on Spoke and disable AllowForwardedTraffic"
+            ],
+            "correct": "Set UseRemoteGateways: true AND AllowForwardedTraffic: true"
+          },
+          {
+            "id": "Target_B",
+            "label": "Spoke Subnet Route Table",
+            "options": [
+              "Set 0.0.0.0/0 -> VirtualNetworkGateway so ExpressRoute inspects internet traffic",
+              "Leave BGP propagation enabled with NO UDRs because Azure Firewall intercepts 0.0.0.0/0 automatically",
+              "Set disableBgpRoutePropagation: true with UDRs 0.0.0.0/0 -> 10.0.1.4 AND 192.168.0.0/16 -> 10.0.1.4"
+            ],
+            "correct": "Set disableBgpRoutePropagation: true with UDRs 0.0.0.0/0 -> 10.0.1.4 AND 192.168.0.0/16 -> 10.0.1.4"
+          },
+          {
+            "id": "Target_C",
+            "label": "GatewaySubnet UDR Failure",
+            "options": [
+              "0.0.0.0/0 -> NVA and disabling BGP propagation on GatewaySubnet break Azure Gateway control-plane management and tunnel routing",
+              "ExpressRoute Gateways require an Inbound NSG Deny-All rule before accepting Route Tables",
+              "GatewaySubnet only permits /29 subnets when Route Tables are attached"
+            ],
+            "correct": "0.0.0.0/0 -> NVA and disabling BGP propagation on GatewaySubnet break Azure Gateway control-plane management and tunnel routing"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Spoke Peering:** Hub holds `AllowGatewayTransit: true`; Spoke MUST set **`UseRemoteGateways: true`** (to consume Hub gateways) AND **`AllowForwardedTraffic: true`** (to accept traffic forwarded by Hub Azure Firewall).\n2. **Spoke UDRs:** Since ExpressRoute advertises `0.0.0.0/0` via BGP, setting `disableBgpRoutePropagation: true` on `snet-erp` with explicit UDRs (`0.0.0.0/0 -> 10.0.1.4` and `192.168.0.0/16 -> 10.0.1.4`) forces internet egress through Azure Firewall while routing on-prem via the Hub.\n3. **GatewaySubnet Rule:** NEVER attach `0.0.0.0/0 -> NVA` or set `disableBgpRoutePropagation: true` on `GatewaySubnet` — `GatewaySubnet` may ONLY carry specific spoke-prefix routes pointing to the NVA!"
+    },
+    {
+      "id": "az104-hard-cs1-q3",
+      "caseStudyId": "cs-az104-contoso-netgov",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "ExpressRoute & VPN Gateway Coexistence",
+      "questionType": "reorder",
+      "question": "Order the **4 required steps** to cleanly establish automatic ExpressRoute-to-VPN BGP failover in `vnet-hub` under **Requirement 4** (ignoring invalid actions).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "d2",
+            "text": "Delete the ExpressRoute Gateway because Azure permits only one Virtual Network Gateway per VNet."
+          },
+          {
+            "id": "s4",
+            "text": "Inspect Effective Routes (`az network nic show-effective-route-table`) on a Spoke NIC and simulate an ExpressRoute outage to verify BGP automatically converges onto the VPN Gateway path."
+          },
+          {
+            "id": "s2",
+            "text": "Configure BGP ASN and peering IP addresses on the Route-Based VPN Gateway and the corresponding Local Network Gateway toward the on-premises backup VPN device."
+          },
+          {
+            "id": "d1",
+            "text": "Switch the VPN Gateway to legacy **Policy-Based** VPN mode because coexistence forbids Route-Based VPN."
+          },
+          {
+            "id": "s1",
+            "text": "Remove the misconfigured `0.0.0.0/0` Route Table from `GatewaySubnet`, confirm `GatewaySubnet` is `/27` or larger (`/26` passes), and verify both ExpressRoute Gateway and **Route-Based** VPN Gateway are provisioned."
+          },
+          {
+            "id": "s3",
+            "text": "Keep ExpressRoute as the preferred primary path by advertising a longer BGP AS-path on the backup VPN routes (while ExpressRoute natively takes precedence for identical prefixes)."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Azure supports **1 ExpressRoute Gateway + 1 Route-Based VPN Gateway** coexisting in the same `GatewaySubnet` (**`/27` or larger**; Policy-Based VPN is unsupported!). After removing the broken `0.0.0.0/0` UDR from `GatewaySubnet` (`s1`), enable BGP peering (`s2`), ensure ExpressRoute stays preferred (`s3`), and validate convergence with `show-effective-route-table` (`s4`)."
+    },
+    {
+      "id": "az104-hard-cs1-q4",
+      "caseStudyId": "cs-az104-contoso-netgov",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Entra Role-Assignable Groups & Restricted Management AU",
+      "questionType": "single",
+      "question": "Address **Requirement 5** in Case Study 1: Why can you NEITHER assign `Helpdesk Administrator` to `grp-finance-dyn` NOR convert `grp-helpdesk-legacy` into a role-assignable group, AND why did the tenant-wide `User Administrator` get `Authorization_RequestDenied` on `au-exec-locked`?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Existing security groups can be converted to `isAssignableToRole = true` via PowerShell `Update-MgGroup`, and tenant-wide `User Administrator` always overrides RMAU boundaries."
+        },
+        {
+          "key": "B",
+          "text": "Entra role-assignable groups (`isAssignableToRole = true`) MUST be set **only at creation time** and **cannot use Dynamic membership** (must be `Assigned`); AND **Restricted Management Administrative Units (RMAU)** block tenant-wide administrators like `User Administrator` unless they hold an explicit role assignment scoped directly to that RMAU."
+        },
+        {
+          "key": "C",
+          "text": "Dynamic groups can be assigned Entra directory roles only if `user.userType -eq \"Guest\"`, and RMAUs only restrict Global Readers."
+        },
+        {
+          "key": "D",
+          "text": "Entra ID does not support assigning any directory roles to security groups; roles can only be assigned to individual users."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "Two classic AZ-104 Entra ID traps combined:\n1. **Role-Assignable Groups (`isAssignableToRole = true`):** Can ONLY be enabled **when creating a brand-new group** (immutable afterward — you cannot convert `grp-helpdesk-legacy`), and **Dynamic membership is strictly unsupported** (only `Assigned` membership is allowed, up to 500 role-assignable groups per tenant).\n2. **Restricted Management Administrative Units (RMAU):** Specifically designed to protect sensitive accounts (like executives) by **blocking tenant-scoped roles** such as `User Administrator` and `Helpdesk Administrator` unless explicitly assigned directly at the RMAU scope!"
+    },
+    {
+      "id": "az104-hard-cs2-q1",
+      "caseStudyId": "cs-az104-fabrikam-storage-bcdr",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Locks, SAS, Archive Rehydration & Azure File Sync",
+      "questionType": "dropdown",
+      "question": "Resolve **Incidents 1, 2 & 5** and satisfy **Requirement 1** in Case Study 2. Select the exact diagnosis or fix for each operational failure.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Why the `ReadOnly` lock broke `listKeys` & which lock keeps delete safety: [Target_A]\n2. Why attaching a Stored Access Policy to a User Delegation SAS failed: [Target_B]\n3. Fastest way to read the subpoenaed 4 GB `Archive` blob (`< 1 hour`): [Target_C]\n4. Correct `Azure File Sync` remediation for Incident 5 on `FS-CLINIC01`: [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "ReadOnly Lock Fix",
+            "options": [
+              "ReadOnly disables TLS 1.2; upgrade the storage account to Premium",
+              "ReadOnly blocks ARM POST actions like listKeys; replace with a CanNotDelete lock",
+              "ReadOnly blocks GET reads; remove all locks completely"
+            ],
+            "correct": "ReadOnly blocks ARM POST actions like listKeys; replace with a CanNotDelete lock"
+          },
+          {
+            "id": "Target_B",
+            "label": "User Delegation SAS Limitation",
+            "options": [
+              "User Delegation SAS is blocked whenever allowSharedKeyAccess = false",
+              "Stored Access Policies require Legacy GPv1 Storage Accounts",
+              "Stored Access Policies are supported ONLY for Service SAS (not User Delegation SAS, which is Entra-signed with max 7-day validity)"
+            ],
+            "correct": "Stored Access Policies are supported ONLY for Service SAS (not User Delegation SAS, which is Entra-signed with max 7-day validity)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Archive Blob Rehydration",
+            "options": [
+              "Rehydrate (or Copy Blob) to Hot/Cool using High rehydration priority (typically < 1 hour for blobs under 10 GB)",
+              "Download directly with --bypass-archive flag in AzCopy",
+              "Use Standard rehydration priority which guarantees < 5 minute completion"
+            ],
+            "correct": "Rehydrate (or Copy Blob) to Hot/Cool using High rehydration priority (typically < 1 hour for blobs under 10 GB)"
+          },
+          {
+            "id": "Target_D",
+            "label": "Azure File Sync Configuration",
+            "options": [
+              "Format D:\\Scans as FAT32 and keep inbound TCP 445 open to the internet",
+              "Configure Cloud Tiering only on a non-system NTFS data volume (D:\\Scans, never C:\\) and allow outbound HTTPS TCP 443 (inbound 445 is NOT needed for File Sync)",
+              "Install the File Sync Agent directly on the Azure File Share cloud endpoint"
+            ],
+            "correct": "Configure Cloud Tiering only on a non-system NTFS data volume (D:\\Scans, never C:\\) and allow outbound HTTPS TCP 443 (inbound 445 is NOT needed for File Sync)"
+          }
+        ]
+      },
+      "answerMarkdown": "- **Target_A:** `ReadOnly` blocks all ARM `POST` actions including `listKeys` (`Microsoft.Storage/storageAccounts/listkeys/action`). Switching to **`CanNotDelete`** preserves delete safety while restoring `listKeys`.\n- **Target_B:** **User Delegation SAS** works when `allowSharedKeyAccess = false` (signed by Entra ID, max 7 days), **but NEVER supports Stored Access Policies** (only Service SAS supports Stored Access Policies!).\n- **Target_C:** `Archive` blobs cannot be read directly; **`High` priority** rehydration typically completes in **`< 1 hour`** for blobs `< 10 GB` (whereas `Standard` takes up to 15 hours).\n- **Target_D:** Cloud Tiering is **unsupported on the Windows `C:\\` system volume**, and Azure File Sync communicates over **outbound HTTPS TCP 443** (NOT inbound TCP 445!)."
+    },
+    {
+      "id": "az104-hard-cs2-q2",
+      "caseStudyId": "cs-az104-fabrikam-storage-bcdr",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Disk Encryption Set CMK & WORM Immutability",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Identify BOTH reasons **Incident 3 (`des-hipaa` CMK)** fails validation PLUS the mandatory storage configuration that closes **Incident 4 (7-year HIPAA WORM)** under **Requirement 2**. *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Increase **Blob Soft Delete** to 2,555 days instead of WORM Immutability because Soft Delete supports up to 10 years and blocks `Owner` modifications."
+        },
+        {
+          "key": "B",
+          "text": "Configure a **Time-Based Retention Immutability Policy (2,555 days)** on the blob container (or version-level) AND explicitly **Lock** the policy (`immutability-policy lock`)."
+        },
+        {
+          "key": "C",
+          "text": "Leave the Time-Based Retention Immutability Policy in an **Unlocked** state so Subscription `Owner`s cannot shorten it."
+        },
+        {
+          "key": "D",
+          "text": "**Purge Protection** is disabled on the Key Vault — Disk Encryption Sets strictly require **BOTH Soft Delete AND Purge Protection enabled**."
+        },
+        {
+          "key": "E",
+          "text": "`kv-cmk-west` is in `westus` while `des-hipaa` and the VM disks are in `eastus` — a Disk Encryption Set requires the Key Vault to reside in the **same Azure Region and Subscription**."
+        }
+      ],
+      "correctOptions": [
+        "B",
+        "D",
+        "E"
+      ],
+      "answerMarkdown": "- **DES Key Vault Region & Subscription:** Azure Disk Encryption Sets strictly require the Key Vault to reside in the **same Azure Region and Subscription** as the DES and VM disks.\n- **DES Purge Protection:** Both **Soft Delete AND Purge Protection** must be enabled on the Key Vault.\n- **Locked WORM Immutability:** Only a **Locked** Time-Based Retention Immutability Policy (2,555 days) enforces true WORM compliance so not even Subscription `Owner`s or Microsoft Support can shorten retention or erase blobs (an Unlocked policy can still be shortened, and Blob Soft Delete maxes out at 365 days and can be altered by `Owner`!)."
+    },
+    {
+      "id": "az104-hard-cs2-q3",
+      "caseStudyId": "cs-az104-fabrikam-storage-bcdr",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "GZRS Customer-Managed Storage Failover",
+      "questionType": "reorder",
+      "question": "Order the **4 exact stages & post-failover steps** of executing a **Customer-Managed Failover** (`az storage account failover`) for `sthipaa01` (`GZRS`, `eastus` -> `westus`) under **Requirement 3**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s1",
+            "text": "Check `Last Sync Time` and accept potential RPO tail-write loss (typically `< 15 minutes` due to asynchronous geo-replication) before running `az storage account failover`."
+          },
+          {
+            "id": "s3",
+            "text": "Validate clinical applications read and write cleanly against `sthipaa01` running in `westus` while `eastus` remains offline."
+          },
+          {
+            "id": "d1",
+            "text": "Confirm synchronous RPO = 0 guarantee across paired regions `eastus` and `westus` before invoking failover."
+          },
+          {
+            "id": "s2",
+            "text": "Azure updates the storage DNS record so `westus` becomes the writable Primary endpoint, automatically downgrading `sthipaa01`'s redundancy from `GZRS` to **`LRS`**."
+          },
+          {
+            "id": "d2",
+            "text": "Skip reconfiguring redundancy after failover because Azure automatically restores `GZRS` once `eastus` comes back online."
+          },
+          {
+            "id": "s4",
+            "text": "After `eastus` recovers, explicitly re-enable **`GRS` / `GZRS`** replication (because failed-over storage accounts stay single-region `LRS` permanently until manually converted back!)."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Customer-managed GRS/GZRS failover is **asynchronous** (risking `< 15 min` RPO loss based on `Last Sync Time`, `s1`), automatically converts the failed-over account to **`LRS`** (`s2`), and **NEVER re-enables GRS/GZRS automatically** — you must explicitly convert back to geo-redundant storage afterward (`s4`)!"
+    },
+    {
+      "id": "az104-hard-cs2-q4",
+      "caseStudyId": "cs-az104-fabrikam-storage-bcdr",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Recovery Services Vault Region Rules & MUA Ransomware Defense",
+      "questionType": "single",
+      "question": "To satisfy **Requirement 4** in Case Study 2 (protecting `eastus` VMs with **Azure VM Backup** AND replicating them to `westus` with **Azure Site Recovery** while stopping a compromised Subscription `Owner` from purging backups), which architecture is strictly required?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Deploy the Azure VM Backup vault in `westus` (remote region required for Backup) and the ASR vault in `eastus` (source region required for ASR)."
+        },
+        {
+          "key": "B",
+          "text": "Use a single Recovery Services Vault in `centralus` for both Backup and ASR, disabling Soft Delete so immutable snapshots take effect."
+        },
+        {
+          "key": "C",
+          "text": "Deploy the **Azure VM Backup vault (`rsv-backup-east`) in `eastus`** (same region as the VMs), deploy the **Azure Site Recovery vault (`rsv-asr-west`) in `westus`** (the TARGET DR region!), and protect `rsv-backup-east` with **Always-On Soft Delete** plus **Multi-User Authorization (`MUA`)** linked to an **Azure Resource Guard** in a separate security-admin subscription."
+        },
+        {
+          "key": "D",
+          "text": "Deploy **BOTH** the Azure Backup vault and the Azure Site Recovery (ASR) vault inside `eastus`, and place a `CanNotDelete` lock on each individual recovery point."
+        }
+      ],
+      "correctOption": "C",
+      "answerMarkdown": "**Top AZ-104 Vault Placement Trap:**\n- **Azure VM Backup** requires the Recovery Services Vault in the **SAME region** as the VMs (`eastus`).\n- **Azure Site Recovery (ASR)** replicating Azure VMs from `eastus -> westus` requires the Recovery Services Vault in the **TARGET DR region** (`westus` — any region EXCEPT the source region!).\n- **Always-On Soft Delete** + **Multi-User Authorization (`MUA` via Resource Guard in an isolated subscription)** prevents even a compromised Subscription `Owner` from disabling Soft Delete or modifying immutability without independent security-admin approval!"
+    },
+    {
+      "id": "az104-hard-cs3-q1",
+      "caseStudyId": "cs-az104-tailspin-compute-mon",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "App Service Slots/Backup, ACI VNet & VMSS Flexible",
+      "questionType": "dropdown",
+      "question": "Diagnose **Outages 1 & 2** and verify Tailspin's `vmss-orders` architecture under **Requirement 1** in Case Study 3.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Why QA writes on `staging` during Phase 1 of `Swap with Preview` hit Production SQL: [Target_A]\n2. Why automated App Service Backups fail on `app-checkout` (`14 GB`, firewall-restricted Storage): [Target_B]\n3. Why `aci-edge-group` (`nginx:80` + `envoy:80` + Public IP) fails inside `snet-aci`: [Target_C]\n4. Fault-domain behavior of `vmss-orders` (`Flexible`, Zones 1-3, `platformFaultDomainCount = 1`): [Target_D]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Swap with Preview Trap",
+            "options": [
+              "Deployment slots always share one SQL connection string even when sticky is checked",
+              "Swap with Preview mirrors HTTP POST traffic to both slots simultaneously",
+              "Phase 1 applies Production sticky Slot Settings (including Prod SQL connection string) onto staging BEFORE VIP swap"
+            ],
+            "correct": "Phase 1 applies Production sticky Slot Settings (including Prod SQL connection string) onto staging BEFORE VIP swap"
+          },
+          {
+            "id": "Target_B",
+            "label": "App Service Backup Limits",
+            "options": [
+              "App Service Backup has a 10 GB max limit (app + linked DB) AND does NOT support firewall-enabled Storage Accounts",
+              "App Service P1v3 plans do not include automated backup support",
+              "App Service Backup requires Storage Account Replication to be ZRS only"
+            ],
+            "correct": "App Service Backup has a 10 GB max limit (app + linked DB) AND does NOT support firewall-enabled Storage Accounts"
+          },
+          {
+            "id": "Target_C",
+            "label": "ACI Container Group Traps",
+            "options": [
+              "ACI only supports Windows containers inside Azure VNets",
+              "Containers in one ACI group share one network namespace (port 80 conflict) AND VNet-deployed ACI groups cannot expose a Public IP",
+              "ACI Container Groups allow a maximum of 1 container per group"
+            ],
+            "correct": "Containers in one ACI group share one network namespace (port 80 conflict) AND VNet-deployed ACI groups cannot expose a Public IP"
+          },
+          {
+            "id": "Target_D",
+            "label": "VMSS Flexible Spreading",
+            "options": [
+              "Flexible orchestration limits the scale set to exactly 1 Availability Zone and 5 fault domains",
+              "platformFaultDomainCount = 1 disables Availability Zones completely",
+              "Azure uses Max Spreading across fault domains within each Availability Zone and permits mixing Spot + On-Demand VMs"
+            ],
+            "correct": "Azure uses Max Spreading across fault domains within each Availability Zone and permits mixing Spot + On-Demand VMs"
+          }
+        ]
+      },
+      "answerMarkdown": "Four killer AZ-104 compute edge cases:\n1. **Swap with Preview Phase 1** applies target (`production`) sticky settings to `staging` first — running write tests on `staging` during preview mutates Production DB!\n2. **App Service Backup** caps at **`10 GB`** total (app + linked DB) and is **incompatible with Storage Account firewalls**.\n3. **ACI Container Groups** share one IP/port namespace (`localhost`) so two containers cannot both bind `:80`, AND VNet-injected ACI groups **cannot have Public IPs**.\n4. **VMSS Flexible** with `platformFaultDomainCount = 1` across Zones 1–3 uses **Max Spreading** inside each zone and allows mixing VM sizes / Spot + On-Demand!"
+    },
+    {
+      "id": "az104-hard-cs3-q2",
+      "caseStudyId": "cs-az104-tailspin-compute-mon",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Azure Container Apps (ACA), KEDA & ACR Integration",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "To satisfy **Requirement 2** for **`aca-payments`** (passwordless pulls from `acr-tailspin`, `80% / 20%` canary traffic splitting across revisions, and scale-to-zero on Service Bus queue depth), which **THREE** configurations are mandatory? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Set the Container App **Revision mode** to **`Multiple`** so both active revisions can run concurrently and split ingress traffic `80% / 20%`."
+        },
+        {
+          "key": "B",
+          "text": "Re-enable the ACR Admin User (`adminUserEnabled: true`) because Azure Container Apps does not support Managed Identity pulls from ACR."
+        },
+        {
+          "key": "C",
+          "text": "Configure a **KEDA Azure Service Bus scale rule** with `minReplicas: 0` (knowing that CPU and Memory scale rules CANNOT scale a Container App to zero!)."
+        },
+        {
+          "key": "D",
+          "text": "Assign a Managed Identity to `aca-payments`, grant it the **`AcrPull`** RBAC role on `acr-tailspin`, and configure the ACA registry binding to authenticate with that Managed Identity."
+        },
+        {
+          "key": "E",
+          "text": "Keep **Revision mode = `Single`** and configure a CPU utilization scale rule (`minReplicas: 0`, `utilization: 50%`) to scale down to zero."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "C",
+        "D"
+      ],
+      "answerMarkdown": "- **Passwordless ACR Pull:** ACA authenticates cleanly to ACR via **Managed Identity + `AcrPull`** RBAC without enabling the ACR Admin User.\n- **Multi-Revision Canary Split:** Traffic splitting (`80% / 20%`) strictly requires **Revision mode = `Multiple`** (in `Single` mode, deploying a new revision immediately replaces the old revision at 100%).\n- **Scale-to-Zero Rule:** Event-driven **KEDA rules** (HTTP, TCP, Azure Service Bus, Storage Queue) CAN scale to **`0`** replicas, whereas **CPU and Memory scale rules CANNOT scale down to `0`!**"
+    },
+    {
+      "id": "az104-hard-cs3-q3",
+      "caseStudyId": "cs-az104-tailspin-compute-mon",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Standard Load Balancer SNAT Exhaustion vs Application Gateway WAF v2",
+      "questionType": "single",
+      "question": "To resolve **Outage 3** and satisfy **Requirement 3** in Case Study 3 (fix `vmss-orders` **`Failed SNAT Connections > 0`** AND add Layer-7 TLS termination, `/api/*` vs `/assets/*` URL path routing, and OWASP WAF), which exact solution should you deploy?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Deploy **Azure Traffic Manager** in Performance routing mode to handle outbound SNAT pooling and OWASP WAF packet inspection."
+        },
+        {
+          "key": "B",
+          "text": "Enable **Accelerated Networking** on `vmss-orders` NICs to double SNAT port allocation and configure URL path routing inside the Standard Load Balancer's HTTP rules."
+        },
+        {
+          "key": "C",
+          "text": "Downgrade the Standard Load Balancer to **Basic** SKU and add Layer-7 WAF rules onto its inbound NAT pool."
+        },
+        {
+          "key": "D",
+          "text": "Attach an **Azure NAT Gateway** (`Standard` Public IP -> `64,512` dynamic SNAT ports per IP, taking precedence over Load Balancer default outbound) to the `vmss-orders` subnet to eliminate SNAT exhaustion, AND deploy **Azure Application Gateway WAF v2** in front of the web tier for Layer-7 TLS termination, URL path-based routing, and OWASP WAF."
+        }
+      ],
+      "correctOption": "D",
+      "answerMarkdown": "- **Outbound SNAT Fix:** **Azure NAT Gateway** provides **`64,512` dynamically allocated SNAT ports per Public IP** (up to 16 IPs = `>1M` ports) and automatically takes precedence over Load Balancer outbound rules on the associated subnet.\n- **Layer-7 + WAF:** Azure Load Balancer operates strictly at **Layer 4 (TCP/UDP)** and cannot inspect HTTP paths or apply OWASP WAF rules; **Application Gateway WAF v2** provides regional Layer-7 TLS termination, URL path routing, and OWASP WAF!"
+    },
+    {
+      "id": "az104-hard-cs3-q4",
+      "caseStudyId": "cs-az104-tailspin-compute-mon",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "AMA + DCR, KQL Alert Fix & Alert Processing Rules",
+      "questionType": "reorder",
+      "question": "Order the **4 required steps** to resolve **Outage 4** and satisfy **Requirement 4** in Case Study 3 (migrate `vmss-orders` to AMA + DCR, fix the silent KQL alert, and suppress Sunday maintenance notifications cleanly).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s1",
+            "text": "Enable Managed Identity on `vmss-orders`, install the **Azure Monitor Agent (AMA)** extension, and associate a **Data Collection Rule (DCR)** streaming telemetry to the Log Analytics Workspace (retiring legacy MMA)."
+          },
+          {
+            "id": "s4",
+            "text": "Create an **Alert Processing Rule** scoped to the `vmss-orders` Resource Group with a recurring **Weekly Suppression** schedule (`Sunday 02:00–04:00 UTC`) so alerts still log in Azure Monitor without paging SREs."
+          },
+          {
+            "id": "d1",
+            "text": "Create an Azure Automation Runbook that disables all Alert Rules every Sunday at 01:55 UTC and re-enables them at 04:05 UTC."
+          },
+          {
+            "id": "d2",
+            "text": "Keep `Measure = Table rows` on the KQL alert and lower the threshold from `20` to `15`."
+          },
+          {
+            "id": "s3",
+            "text": "Validate the KQL alert triggers accurately on simulated `500` responses and dispatches notifications to the SRE **Action Group**."
+          },
+          {
+            "id": "s2",
+            "text": "Edit the silent KQL Log Search Alert (`summarize Failures = count() by bin(TimeGenerated, 5m)`) to change **Measure** from `Table rows` to **`Failures`** (`Aggregation = Maximum/Total`, `Window = 5m`, `Evaluation frequency = 5m`)."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "- **s1:** AMA replaces legacy MMA using Managed Identity + **Data Collection Rules (DCR)**.\n- **s2:** `summarize Failures = count() by bin(..., 5m)` returns **1 aggregated row**, so `Measure = Table rows > 20` NEVER fires (`1 < 20`, and lowering to `15` in `d2` still fails!) — you must measure the numeric **`Failures`** column.\n- **s4:** **Alert Processing Rules** (`Suppress notifications`) are the native AZ-104 control for planned maintenance windows without turning off alert rules or losing audit history!"
+    },
+    {
+      "id": "az104-hard-01",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Custom RBAC JSON (`Actions`, `NotActions` & `DataActions`)",
+      "questionType": "single",
+      "question": "An engineer is assigned ONLY the following Custom RBAC Role at Resource Group `rg-prod` (which contains a Linux VM `vm-01` and a Storage Account `stprod01` with `allowSharedKeyAccess = false`):\n\n```json\n{\n  \"Name\": \"Ops-Elevated\",\n  \"Actions\": [\"*\"],\n  \"NotActions\": [\n    \"Microsoft.Authorization/*/Delete\",\n    \"Microsoft.Authorization/*/Write\",\n    \"Microsoft.Authorization/elevateAccess/Action\"\n  ],\n  \"DataActions\": [],\n  \"NotDataActions\": [],\n  \"AssignableScopes\": [\"/subscriptions/11111111-1111-1111-1111-111111111111\"]\n}\n```\n\nWhich exact combination of operations SUCCEEDS vs FAILS for this engineer?",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Deleting `vm-01` SUCCEEDS**; **creating a new RBAC role assignment FAILS** (`NotActions`); and **reading blobs in `stprod01` via Entra ID FAILS** (`DataActions` is empty — wildcard `*` in `Actions` NEVER grants data-plane permissions!)."
+        },
+        {
+          "key": "B",
+          "text": "Reading blobs in `stprod01` via Entra ID **SUCCEEDS** because `Actions: [\"*\"]` implicitly includes all `DataActions`, while deleting `vm-01` FAILS."
+        },
+        {
+          "key": "C",
+          "text": "All three operations **FAIL** because `AssignableScopes` was set to the Subscription instead of `rg-prod`."
+        },
+        {
+          "key": "D",
+          "text": "Creating a new RBAC role assignment **SUCCEEDS**, deleting `vm-01` **SUCCEEDS**, and reading blobs **FAILS**."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "This JSON mirrors Azure's built-in `Contributor` definition and tests **three AZ-104 RBAC laws**:\n1. **`Actions: [\"*\"]`** grants control-plane operations including `Microsoft.Compute/virtualMachines/delete` (so deleting `vm-01` **SUCCEEDS**).\n2. **`NotActions`** subtracts `Microsoft.Authorization/*/Write` (so creating RBAC assignments **FAILS**).\n3. **Control-plane vs Data-plane Separation:** `Actions: [\"*\"]` **NEVER** grants data-plane access — because `DataActions: []` is empty and `allowSharedKeyAccess = false`, reading blobs via Entra ID **FAILS** (`AuthorizationPermissionMismatch`) unless `Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read` (e.g., `Storage Blob Data Reader`) is granted!"
+    },
+    {
+      "id": "az104-hard-02",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Azure Policy Effects, Remediation Tasks & RBAC",
+      "questionType": "dropdown",
+      "question": "A governance team assigns two Azure Policies to Subscription `sub-prod`: (1) a **`Deny`** policy requiring HTTPS-only Storage Accounts (while 3 legacy HTTP-enabled accounts already exist), and (2) a **`Modify`** policy adding the `Environment: Prod` tag. Select the exact platform behaviors below.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Immediate effect of assigning the `Deny` policy on the 3 existing non-compliant Storage Accounts: [Target_A]\n2. How to apply the `Modify` policy tag onto existing resources that were created BEFORE assignment: [Target_B]\n3. Least-privilege built-in RBAC role that can author/assign Azure Policies without full Subscription `Owner`: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Existing Resources Under Deny Policy",
+            "options": [
+              "They continue running and are flagged Non-Compliant; Deny blocks new creates or non-compliant updates only",
+              "Azure automatically deletes all 3 non-compliant Storage Accounts after 30 minutes",
+              "Azure automatically enables HTTPS-only on all 3 existing accounts during evaluation"
+            ],
+            "correct": "They continue running and are flagged Non-Compliant; Deny blocks new creates or non-compliant updates only"
+          },
+          {
+            "id": "Target_B",
+            "label": "Remediating Existing Resources",
+            "options": [
+              "Wait 24 hours because Modify policies automatically rewrite existing resources without a Remediation Task",
+              "Create a Remediation Task using the Policy Assignment's Managed Identity granted appropriate RBAC write rights",
+              "Change the effect from Modify to AuditIfNotExists so tags auto-populate"
+            ],
+            "correct": "Create a Remediation Task using the Policy Assignment's Managed Identity granted appropriate RBAC write rights"
+          },
+          {
+            "id": "Target_C",
+            "label": "Least-Privilege Policy Role",
+            "options": [
+              "User Access Administrator",
+              "Security Reader",
+              "Resource Policy Contributor"
+            ],
+            "correct": "Resource Policy Contributor"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **`Deny` Policy** never destroys existing resources — it marks them `Non-Compliant` and blocks future non-compliant creates/updates.\n2. **`Modify` and `DeployIfNotExists`** evaluate new deployments automatically, **but existing resources strictly require a Remediation Task** backed by the assignment's Managed Identity holding sufficient RBAC permissions.\n3. **`Resource Policy Contributor`** manages Azure Policy definitions, assignments, and exemptions without granting `Owner`."
+    },
+    {
+      "id": "az104-hard-03",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Entra ID Dynamic Groups, Nested Groups & Group-Based Licensing",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "An Entra administrator configures a Dynamic User Group (`grp-sales-eu`) with rule `(user.department -eq \"Sales\") and (user.country -in [\"DE\", \"FR\"])`, attempts to nest `grp-contractors` inside `grp-sales-eu`, and assigns Microsoft 365 E5 licenses to a parent group `grp-all-staff` that contains nested child groups. Which **THREE** Microsoft Entra ID constraints apply? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Switching `grp-sales-eu` from `Dynamic User` back to `Assigned` immediately deletes all existing members from the group."
+        },
+        {
+          "key": "B",
+          "text": "Dynamic Device groups can evaluate both user attributes (`user.department`) and device attributes (`device.deviceOSType`) inside the same rule."
+        },
+        {
+          "key": "C",
+          "text": "**Group-based licensing does NOT support nested groups** — only direct members of `grp-all-staff` receive M365 E5 licenses, not members inherited from nested child groups."
+        },
+        {
+          "key": "D",
+          "text": "Using Dynamic User or Dynamic Device membership rules requires **Microsoft Entra ID P1 or P2** licenses for every unique user who is a member of one or more dynamic groups."
+        },
+        {
+          "key": "E",
+          "text": "You **cannot** manually add users or nest another group inside a Dynamic Group — membership is controlled exclusively by the rule expression."
+        }
+      ],
+      "correctOptions": [
+        "C",
+        "D",
+        "E"
+      ],
+      "answerMarkdown": "- **Licensing:** Dynamic User/Device membership rules require **Microsoft Entra ID P1 or P2**.\n- **No Manual/Nested Members:** Dynamic groups reject manually added users and nested groups.\n- **Group-Based Licensing:** Evaluates direct group members only — **nested groups do NOT inherit licenses**!\n- *Distractor traps:* Dynamic rules cannot mix `user.*` and `device.*` attributes in one rule, and converting a Dynamic group back to `Assigned` **retains** existing members as static members."
+    },
+    {
+      "id": "az104-hard-04",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Moving Azure Resources Across Subscriptions",
+      "questionType": "reorder",
+      "question": "You must move a production Linux VM (`vm-erp01`), its Managed OS/Data Disks, NIC, and VNet from `sub-old` (`rg-src`, which carries a `CanNotDelete` lock) to `sub-new` (`rg-dst`) within the **same** Microsoft Entra tenant. Order the **4 mandatory steps**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s2",
+            "text": "Verify the target subscription has the required Resource Providers registered (`Microsoft.Compute`, `Microsoft.Network`), confirm all dependent resources (`VM`, `Disks`, `NIC`, `VNet`) are included in one move batch, and run `validateMoveResources`."
+          },
+          {
+            "id": "s4",
+            "text": "Re-apply Resource Locks on `rg-dst` and re-create any RBAC assignments that were previously inherited from `sub-old` / `rg-src` (inherited parent RBAC does NOT move with resources!)."
+          },
+          {
+            "id": "d1",
+            "text": "Leave the `CanNotDelete` lock on `rg-src` in place because resource moves bypass Resource Locks."
+          },
+          {
+            "id": "s3",
+            "text": "Execute the resource move (`az resource move` / Portal Move), ensuring no automation modifies `rg-src` or `rg-dst` while both groups are locked during the move (up to 4 hours)."
+          },
+          {
+            "id": "d2",
+            "text": "Move ONLY the VM object first and leave its NIC and VNet behind in `sub-old`."
+          },
+          {
+            "id": "s1",
+            "text": "Remove any `CanNotDelete` or `ReadOnly` Resource Locks on both source and destination scopes (Resource Locks block cross-subscription move operations!)."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "1. **Locks block moves (`s1`):** Remove `CanNotDelete`/`ReadOnly` locks first.\n2. **Dependent resources move together (`s2`):** A VM cannot live in `sub-new` while its NIC/VNet stay in `sub-old` (`d2` fails validation!).\n3. **Move lock window (`s3`):** Source and destination RGs lock against modifications during transfer.\n4. **RBAC & Locks (`s4`):** Re-apply locks and parent-inherited RBAC assignments on the target!"
+    },
+    {
+      "id": "az104-hard-05",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Transferring a Subscription to a Different Entra Tenant",
+      "questionType": "single",
+      "question": "After acquiring a subsidiary, you transfer subscription `sub-subsidiary` from `subsidiary.onmicrosoft.com` to `contoso.onmicrosoft.com` via **Change Directory**. Which critical impact occurs IMMEDIATELY upon directory transfer?",
+      "options": [
+        {
+          "key": "A",
+          "text": "All running Azure VMs and Storage Accounts inside `sub-subsidiary` are permanently deleted and must be restored from backup."
+        },
+        {
+          "key": "B",
+          "text": "Microsoft Entra automatically migrates all RBAC assignments, Custom Roles, and Key Vault `tenantId` bindings seamlessly with zero interruption."
+        },
+        {
+          "key": "C",
+          "text": "All existing **RBAC role assignments**, **Custom RBAC roles**, and **Managed Identity bindings** are permanently lost/invalidated, AND **Azure Key Vaults** retain the OLD `tenantId` (breaking all Vault access until their `tenantId` is explicitly updated to the new tenant!)."
+        },
+        {
+          "key": "D",
+          "text": "Only `Reader` role assignments are removed; `Owner`, `Contributor`, and Managed Identities stay intact across tenants."
+        }
+      ],
+      "correctOption": "C",
+      "answerMarkdown": "**Nightmare AZ-104 Subscription Transfer Trap:** Changing a subscription's Microsoft Entra directory keeps underlying Azure resources running, **BUT** permanently deletes all **RBAC role assignments & Custom RBAC roles**, invalidates **System/User-Assigned Managed Identities** (requiring re-enable/recreation in the new tenant), and leaves **Azure Key Vaults bound to the OLD `tenantId`** until each vault's `tenantId` is explicitly updated!"
+    },
+    {
+      "id": "az104-hard-06",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Entra External Collaboration & Guest User Restrictions",
+      "questionType": "dropdown",
+      "question": "Security mandates hardening Microsoft Entra **External Collaboration Settings**: (1) Guest users must NOT be able to enumerate other users or group memberships, (2) standard employees must NOT be able to invite external guests, and (3) invitations must be allowed strictly for `partner.com`. Select the exact Portal settings.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Guest user access restriction: [Target_A]\n2. Guest invite settings: [Target_B]\n3. Collaboration restrictions: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Guest Access Level",
+            "options": [
+              "Guest user access is restricted to properties and memberships of their own directory objects (most restrictive)",
+              "Guest users have the same access as members (most inclusive)",
+              "Guest users have limited access to properties and memberships of directory objects"
+            ],
+            "correct": "Guest user access is restricted to properties and memberships of their own directory objects (most restrictive)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Guest Invite Permission",
+            "options": [
+              "Anyone in the organization can invite guest users including guests",
+              "Only users assigned to specific admin roles can invite guest users",
+              "Member users and users assigned to specific admin roles can invite guest users"
+            ],
+            "correct": "Only users assigned to specific admin roles can invite guest users"
+          },
+          {
+            "id": "Target_C",
+            "label": "Domain Allowlist Setting",
+            "options": [
+              "Allow invitations to be sent to any domain (most inclusive)",
+              "Deny invitations to the specified domains -> partner.com",
+              "Allow invitations only to the specified domains (most restrictive) -> partner.com"
+            ],
+            "correct": "Allow invitations only to the specified domains (most restrictive) -> partner.com"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Most restrictive Guest access** restricts guests solely to **their own directory objects** (blocking directory enumeration).\n2. **Only users assigned to specific admin roles** (e.g., `Guest Inviter`, `User Administrator`, `Global Administrator`) blocks regular members from sending invitations.\n3. **Allow invitations only to the specified domains** enforces a strict domain allowlist (`partner.com`)."
+    },
+    {
+      "id": "az104-hard-07",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Management Group Hierarchy Limits & Root Access Elevation",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "A newly appointed **Entra Global Administrator** opens Azure Management Groups to design a deep multi-level enterprise tree across 15 subscriptions, but sees an error stating they lack authorization to view or edit the **Tenant Root Group**. Which **TWO** statements accurately explain Management Group architecture and root access? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Entra **Global Administrators** do NOT automatically hold Azure RBAC permissions on the Tenant Root Group — they must toggle **`Access management for Azure resources`** in Entra ID Properties, which grants them **`User Access Administrator`** at the root scope (`/`)."
+        },
+        {
+          "key": "B",
+          "text": "Toggling `Access management for Azure resources` permanently grants Global Administrators the **`Owner`** role on every subscription without needing to remove it later."
+        },
+        {
+          "key": "C",
+          "text": "Management Groups support up to **10 nested levels** and can group subscriptions belonging to different Microsoft Entra tenants under one Root Group."
+        },
+        {
+          "key": "D",
+          "text": "The Management Group hierarchy supports a maximum depth of **6 levels** (excluding the Tenant Root Group and the Subscription level), and every subscription in the tree must trust the **same Microsoft Entra tenant**."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "D"
+      ],
+      "answerMarkdown": "- **Hierarchy Depth & Tenant Boundary:** Management Groups support up to **6 levels** (excluding Tenant Root Group and Subscriptions), and all subscriptions in the tree must trust the **same Microsoft Entra tenant**.\n- **Global Admin Root Access:** Global Administrators start with zero Azure RBAC visibility on the Tenant Root Group until they toggle **`Access management for Azure resources`**, granting **`User Access Administrator`** at root scope `/` (never `Owner`, and best practice is to turn the toggle back off after delegating RBAC!)."
+    },
+    {
+      "id": "az104-hard-08",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Entra ID Self-Service Password Reset (SSPR) & Writeback",
+      "questionType": "single",
+      "question": "Contoso syncs on-premises AD DS via Microsoft Entra Connect and configures **SSPR** with `Selected = grp-pilot` (`1` authentication method required). Two surprises occur: (1) A `grp-pilot` user resets their password in Entra, yet their on-premises Windows desktop still requires the OLD password; (2) an Entra **`Global Administrator`** NOT in `grp-pilot` is still enabled for SSPR and forced to complete **2** authentication methods. Why?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Entra Administrators are excluded from SSPR by default unless explicitly added to `grp-pilot`."
+        },
+        {
+          "key": "B",
+          "text": "SSPR only writes passwords back to on-premises AD DS when **Pass-through Authentication (PTA)** is disabled and **AD FS** is installed."
+        },
+        {
+          "key": "C",
+          "text": "Password Hash Sync automatically writes cloud password resets back into on-premises AD DS every 30 minutes without enabling Password Writeback."
+        },
+        {
+          "key": "D",
+          "text": "**Password Writeback** was not enabled in Microsoft Entra Connect (and/or AD DS connector OU write permissions are missing); AND **Entra Administrator accounts are ALWAYS enabled for SSPR by default with a mandatory 2-method policy** that cannot be lowered to 1 method."
+        }
+      ],
+      "correctOption": "D",
+      "answerMarkdown": "**Double SSPR Exam Trap:**\n1. **Password Hash Sync (PHS)** is strictly **one-way** (on-prem -> cloud); syncing cloud SSPR resets back to on-prem AD DS requires explicitly enabling **Password Writeback** in Entra Connect (plus Entra ID P1/P2 and AD DS permissions).\n2. **Administrator SSPR Policy:** Privileged Entra admin roles are **always enabled for SSPR** using a stricter built-in policy requiring **2 authentication methods** (and disallowing Security Questions!), regardless of group scoping!"
+    },
+    {
+      "id": "az104-hard-09",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Resource Locks, `Contributor` vs `User Access Administrator`",
+      "questionType": "dropdown",
+      "question": "Resource Group `rg-core` holds a **`CanNotDelete`** lock. `AdminB` holds **`Contributor`** on the subscription, while `AdminC` holds ONLY **`User Access Administrator`** on `rg-core`. Evaluate each action below.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Can `AdminB` (`Contributor`) delete the `CanNotDelete` lock on `rg-core`? [Target_A]\n2. After `AdminC` (`User Access Administrator`) deletes the lock, can `AdminC` directly delete `vm-core01` inside `rg-core` without changing RBAC? [Target_B]\n3. While the `CanNotDelete` lock is active, can `AdminB` (`Contributor`) resize or stop/deallocate `vm-core01`? [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Contributor Removing Lock",
+            "options": [
+              "No — managing locks requires Microsoft.Authorization/locks/* (Owner or User Access Administrator, NOT Contributor)",
+              "Yes — Contributor can manage all locks at Resource Group scope",
+              "Yes — only via Azure PowerShell"
+            ],
+            "correct": "No — managing locks requires Microsoft.Authorization/locks/* (Owner or User Access Administrator, NOT Contributor)"
+          },
+          {
+            "id": "Target_B",
+            "label": "User Access Administrator Deleting VM",
+            "options": [
+              "Yes — removing a lock automatically grants temporary Owner rights",
+              "No — User Access Administrator manages RBAC & locks only and lacks Microsoft.Compute/virtualMachines/delete",
+              "Yes — User Access Administrator inherits all Contributor compute actions"
+            ],
+            "correct": "No — User Access Administrator manages RBAC & locks only and lacks Microsoft.Compute/virtualMachines/delete"
+          },
+          {
+            "id": "Target_C",
+            "label": "Resize/Deallocate Under CanNotDelete",
+            "options": [
+              "No — CanNotDelete blocks all POST and PUT state changes on VMs",
+              "Only if the VM is placed in an Availability Set",
+              "Yes — CanNotDelete blocks DELETE operations only; updates, resizes, and deallocations succeed"
+            ],
+            "correct": "Yes — CanNotDelete blocks DELETE operations only; updates, resizes, and deallocations succeed"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **`Contributor` CANNOT create or delete locks** (`Microsoft.Authorization/locks/*` is excluded by `NotActions` — only `Owner` and `User Access Administrator` hold it!).\n2. **`User Access Administrator`** can remove the lock (and could assign themselves a role), **but does NOT directly hold compute delete permissions**.\n3. **`CanNotDelete`** blocks `DELETE` only — resizing (`PUT`) and deallocating (`POST`) VMs succeed (unlike `ReadOnly`, which blocks both!)."
+    },
+    {
+      "id": "az104-hard-10",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Cost Management Budgets & Resource Tag Inheritance",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Finance tags Resource Group `rg-payments` with `CostCenter: CC-402` and creates a `$5,000/month` **Azure Cost Management Budget** expecting: (a) all VMs inside `rg-payments` to inherit `CostCenter: CC-402` automatically for chargeback, and (b) non-prod VMs to stop automatically if spend hits `$5,000`. Which **TWO** platform behaviors must you configure? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Resource Group tags inherit automatically onto child VMs within 15 minutes as long as the Resource Group carries a `CanNotDelete` lock."
+        },
+        {
+          "key": "B",
+          "text": "Tags applied to a Resource Group are **NOT inherited automatically** by child resources — assign the built-in Azure Policy **`Inherit a tag from the resource group`** (`Modify`) and run a **Remediation Task** for existing VMs."
+        },
+        {
+          "key": "C",
+          "text": "Cost Management Budgets **only send alerts and NEVER stop resources natively** — link an **Action Group** to the budget threshold that triggers an **Azure Automation Runbook / Logic App / Azure Function** to deallocate VMs."
+        },
+        {
+          "key": "D",
+          "text": "Azure Budgets automatically suspend the entire subscription at 100% Actual spend when Forecasted alerts are disabled."
+        }
+      ],
+      "correctOptions": [
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "**Two Favorite AZ-104 Governance Gotchas:**\n- **Tag Inheritance:** Azure does **NOT** natively inherit tags from Subscriptions or Resource Groups onto child resources — enforce it via **Azure Policy (`Inherit a tag from the resource group` with `Modify` + Remediation Task)**.\n- **Budget Automation:** Cost Management Budgets **never stop resources natively** — automated VM shutdown requires attaching an **Action Group** invoking an Azure Automation Runbook, Logic App, or Azure Function!"
+    },
+    {
+      "id": "az104-hard-11",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Custom RBAC Role Authoring at Management Group Scope",
+      "questionType": "reorder",
+      "question": "Order the **4 exact Azure CLI steps** to build and assign a least-privilege Custom RBAC Role (`VM-Start-Restart`) scoped across **3 subscriptions** inside Management Group **`mg-ops`**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s2",
+            "text": "Create `vm-ops-role.json` setting `AssignableScopes` to `[\"/providers/Microsoft.Management/managementGroups/mg-ops\"]` with minimal `Actions` and empty `DataActions`."
+          },
+          {
+            "id": "s4",
+            "text": "Assign `VM-Start-Restart` to the `grp-vm-operators` security group at `mg-ops` scope using `az role assignment create`."
+          },
+          {
+            "id": "s3",
+            "text": "Register the custom role definition in Entra ID via `az role definition create --role-definition vm-ops-role.json`."
+          },
+          {
+            "id": "s1",
+            "text": "Query exact Resource Provider operations (`az provider operation show --namespace Microsoft.Compute`) to extract `Microsoft.Compute/virtualMachines/start/action`, `restart/action`, and `*/read`."
+          },
+          {
+            "id": "d2",
+            "text": "Add `DataActions: [\"Microsoft.Storage/*\"]` inside a Management Group-scoped Custom Role."
+          },
+          {
+            "id": "d1",
+            "text": "Set `AssignableScopes` to `[\"/\"]` (Tenant Root Scope) because Custom Roles require root scope for Management Groups."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "Custom RBAC roles CAN specify a Management Group in `AssignableScopes` (`s2`), **BUT** note TWO subtle AZ-104 limits tested by the distractors: (1) You **cannot** set `AssignableScopes` to root `/` (`d1`), and (2) Custom Roles scoped to a **Management Group CANNOT contain `DataActions`** (`d2` fails validation!)."
+    },
+    {
+      "id": "az104-hard-12",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Entra ID Soft-Delete Restoration Trap (Users vs Security Groups vs M365 Groups)",
+      "questionType": "single",
+      "question": "Exactly **22 days ago**, an admin mistakenly deleted three Microsoft Entra ID objects:\n1. User **`jdoe@contoso.com`**\n2. Microsoft 365 Group **`m365-product-launch`**\n3. Security Group **`grp-prod-vm-admins`**\n\nWhich objects can be restored today from Microsoft Entra ID **Deleted Items**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "`jdoe@contoso.com` ONLY — all group types in Entra ID are permanently purged after 14 days."
+        },
+        {
+          "key": "B",
+          "text": "**`jdoe@contoso.com`** AND **`m365-product-launch`** ONLY — **`grp-prod-vm-admins` (Security Group) CANNOT be restored because Entra Security Groups are permanently deleted immediately with NO soft-delete retention!**"
+        },
+        {
+          "key": "C",
+          "text": "`grp-prod-vm-admins` and `m365-product-launch` ONLY — deleted users expire after 14 days."
+        },
+        {
+          "key": "D",
+          "text": "All three objects (`jdoe@contoso.com`, `m365-product-launch`, and `grp-prod-vm-admins`) because Entra ID retains every deleted object for 30 days."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "**Classic Pearson VUE AZ-104 Killer Question!**\n- **Deleted Users:** Soft-deleted for **30 days** -> Restorable on Day 22.\n- **Deleted Microsoft 365 Groups:** Soft-deleted for **30 days** -> Restorable on Day 22.\n- **Deleted Security Groups:** **PERMANENTLY DELETED IMMEDIATELY!** Security groups do **NOT** enter the 30-day Deleted Groups recycle bin — once deleted, `grp-prod-vm-admins` and its RBAC assignments are gone permanently!"
+    },
+    {
+      "id": "az104-hard-13",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Blob Lifecycle Management, Access Tiers & Early Deletion Penalties",
+      "questionType": "dropdown",
+      "question": "A GPv2 Storage Account (`Hot` default) runs Lifecycle Management rules tiering blobs to `Cool`, `Cold`, and `Archive`. Evaluate three subtle billing and operational behaviors.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Minimum retention periods before early-deletion penalties apply (`Cool` / `Cold` / `Archive`): [Target_A]\n2. Which Azure Blob types support Lifecycle Management tier transitions (`Hot -> Cool -> Cold -> Archive`)? [Target_B]\n3. What happens if an application attempts to read or modify a blob currently in the `Archive` tier? [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Early-Deletion Windows",
+            "options": [
+              "Cool = 30 days | Cold = 90 days | Archive = 180 days",
+              "Cool = 7 days | Cold = 30 days | Archive = 365 days",
+              "Cool = 15 days | Cold = 30 days | Archive = 90 days"
+            ],
+            "correct": "Cool = 30 days | Cold = 90 days | Archive = 180 days"
+          },
+          {
+            "id": "Target_B",
+            "label": "Supported Blob Types",
+            "options": [
+              "All blob types including Unmanaged VM VHD Page Blobs",
+              "Block Blobs ONLY (Page Blobs and Append Blobs cannot be tiered to Cool/Cold/Archive)",
+              "Block Blobs and Page Blobs, excluding Append Blobs"
+            ],
+            "correct": "Block Blobs ONLY (Page Blobs and Append Blobs cannot be tiered to Cool/Cold/Archive)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Archive Read/Write Behavior",
+            "options": [
+              "Reads succeed directly while overwrites fail",
+              "Succeeds automatically with a 5-second cold-start latency fee",
+              "Fails immediately (BlobArchived) — blob is offline and must first be rehydrated or copied to an online tier"
+            ],
+            "correct": "Fails immediately (BlobArchived) — blob is offline and must first be rehydrated or copied to an online tier"
+          }
+        ]
+      },
+      "answerMarkdown": "1. Memorize the exact early-deletion billing thresholds: **`Cool = 30 days`**, **`Cold = 90 days`**, **`Archive = 180 days`** (deleting or re-tiering early incurs prorated charges for the remaining days!).\n2. Access tiers apply strictly to **Block Blobs** (Lifecycle Management can delete Append blobs, NOT tier them to Cool/Cold/Archive!).\n3. **`Archive`** is offline — any direct GET/PUT returns `409 BlobArchived` until rehydrated."
+    },
+    {
+      "id": "az104-hard-14",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Storage Firewall Same-Region IP Trap, Service Endpoints vs Private Endpoints",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Storage Account `stsec01` (`eastus`) enables **Selected networks** (`Public network access: Enabled from selected virtual networks and IP addresses`). An admin adds the Public IP of VM `vm-east` (in `eastus`, subnet `snet-b`) AND the Public IP of VM `vm-west` (in `westus`) to the Storage IP Firewall, plus adds a **Service Endpoint** for `snet-a` (`eastus`). `vm-west` succeeds, `snet-a` succeeds, yet **`vm-east` fails with `403 AuthorizationFailure`**! Which **THREE** statements accurately diagnose this and guide migrating to Private Endpoints? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Private Endpoints automatically delete all existing blob containers if `Allow Azure services on the trusted services list` is unchecked."
+        },
+        {
+          "key": "B",
+          "text": "**Service Endpoints** still route to the Storage Account's **public IP** over Azure backbone and **cannot** be accessed from on-premises networks over VPN/ExpressRoute, whereas **Private Endpoints** expose a private VNet IP reachable from on-premises."
+        },
+        {
+          "key": "C",
+          "text": "Adding `vm-east`'s private IP `10.30.1.5/32` into the Storage Account's public IP Firewall list resolves `403 AuthorizationFailure` immediately."
+        },
+        {
+          "key": "D",
+          "text": "**Same-Region IP Firewall Trap:** Traffic from `vm-east` to `stsec01` (both in `eastus`) stays on internal Azure private backbone IPs — so adding `vm-east`'s **Public IP** to the Storage Firewall has **ZERO effect**! You must grant `snet-b` access via a **Service Endpoint** or **Private Endpoint**."
+        },
+        {
+          "key": "E",
+          "text": "When migrating `stsec01` to `publicNetworkAccess = Disabled` with a **Private Endpoint**, you must link Private DNS Zone **`privatelink.blob.core.windows.net`** to the VNet so `stsec01.blob.core.windows.net` resolves to the Private Endpoint's private RFC1918 IP."
+        }
+      ],
+      "correctOptions": [
+        "B",
+        "D",
+        "E"
+      ],
+      "answerMarkdown": "- **Same-Region IP Firewall Trap:** Traffic from a VM to a Storage Account in the **same Azure region** travels over private Azure backbone IPs, so adding the VM's Public IP to the Storage Firewall has **zero effect** (and private RFC1918 IPs cannot be added to IP firewall rules!) — use a **Service Endpoint** or **Private Endpoint**.\n- **Private Endpoint DNS:** Link Private DNS Zone **`privatelink.blob.core.windows.net`** to the VNet so the FQDN resolves to the Private Endpoint's RFC1918 IP.\n- **Service Endpoint vs Private Endpoint:** Service Endpoints still route to the Storage Account's **public IP** (unreachable from on-premises), whereas Private Endpoints expose a private VNet IP reachable over VPN/ExpressRoute!"
+    },
+    {
+      "id": "az104-hard-15",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Blob Object Replication Prerequisites",
+      "questionType": "single",
+      "question": "You need to configure **Azure Storage Object Replication** to asynchronously replicate Block Blobs in container `claims` from `stsrc01` (`eastus`, GPv2) to `stdst01` (`westeurope`, GPv2). The Azure Portal disables the **Create replication rule** button with a validation warning. Which exact prerequisite combination must be enabled?",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Blob Versioning** enabled on **BOTH** `stsrc01` and `stdst01`, AND **Blob Change Feed** enabled on the **source account (`stsrc01`)**."
+        },
+        {
+          "key": "B",
+          "text": "**Hierarchical Namespace (ADLS Gen2)** enabled on BOTH accounts, AND **Blob Versioning** disabled on `stdst01`."
+        },
+        {
+          "key": "C",
+          "text": "**RA-GRS** replication enabled on BOTH accounts, AND **Soft Delete** set to 365 days on `stdst01` only."
+        },
+        {
+          "key": "D",
+          "text": "**Blob Change Feed** enabled on `stdst01` only, with **Immutable Storage** locked on `stsrc01`."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Exact AZ-104 Object Replication Checklist:**\n- **Blob Versioning:** MUST be enabled on **BOTH source AND destination** accounts.\n- **Blob Change Feed:** MUST be enabled on the **source** account (`stsrc01`).\n- *Trap note:* Object Replication does **NOT** require GRS (both accounts can even be LRS!), and **Hierarchical Namespace (ADLS Gen2)** is **not supported** for standard Blob Object Replication!"
+    },
+    {
+      "id": "az104-hard-16",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Azure File Sync Multi-Server Deployment Order",
+      "questionType": "reorder",
+      "question": "Order the **4 required steps** to deploy **Azure File Sync** uniting two on-premises Windows Server 2022 servers (`FS01`, `FS02`) with an Azure File Share (`share-eng`) and **Cloud Tiering (`Volume Free Space = 30%`)**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "d2",
+            "text": "Open inbound **TCP 445** from the internet on the on-premises perimeter firewall so the Azure File Sync Agent can sync changes."
+          },
+          {
+            "id": "s4",
+            "text": "Confirm initial namespace reconciliation completes and verify inactive files tier down to NTFS reparse point stubs while hot files stay cached locally."
+          },
+          {
+            "id": "s2",
+            "text": "Install the **Azure File Sync Agent** on `FS01` and `FS02` (ensuring outbound **TCP 443** is allowed and IE Enhanced Security is turned off if authenticating interactively) and register both servers to the Storage Sync Service."
+          },
+          {
+            "id": "s1",
+            "text": "Create a **Storage Sync Service** in the exact same region as the Storage Account, create a **Sync Group**, and link the **Cloud Endpoint** (`share-eng`)."
+          },
+          {
+            "id": "d1",
+            "text": "Point the Server Endpoint to `C:\\Windows\\EngData` on the system drive so Cloud Tiering optimizes OS disk space."
+          },
+          {
+            "id": "s3",
+            "text": "Create **Server Endpoints** on `FS01` and `FS02` pointing to local NTFS data volumes (`E:\\EngData`, never `C:\\`), enabling **Cloud Tiering** with `30%` Volume Free Space."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "1. Storage Sync Service (same region as Storage Account) + Sync Group + Cloud Endpoint (`s1`).\n2. Install File Sync Agent & register servers over **outbound HTTPS TCP 443** (`s2`, never inbound 445!).\n3. Add Server Endpoints on non-system NTFS data drives (`s3`, never `C:\\` for Cloud Tiering!).\n4. Validate sync & reparse stub tiering (`s4`)."
+    },
+    {
+      "id": "az104-hard-17",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Azure Data Transfer Tools, AzCopy Sync & Entra Auth",
+      "questionType": "dropdown",
+      "question": "Select the exact Azure data transfer tool or `AzCopy` configuration for each production migration scenario.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Migrate `45 TB` from an on-premises datacenter with a congested `100 Mbps` WAN link within 10 days: [Target_A]\n2. Mirror changes from `stsrc` to `stdst` copying ONLY modified/new blobs and deleting extraneous files at the destination: [Target_B]\n3. Run `azcopy copy` into a Storage Account with `allowSharedKeyAccess = false` without SAS tokens: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "45 TB Constrained WAN Transfer",
+            "options": [
+              "Azure Data Box (up to 80 TB usable capacity per appliance)",
+              "Azure Import/Export Service with customer-supplied 1 TB SATA drives only",
+              "AzCopy over the 100 Mbps link (takes ~42 days at full saturation!)"
+            ],
+            "correct": "Azure Data Box (up to 80 TB usable capacity per appliance)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Incremental Mirror Flag",
+            "options": [
+              "azcopy copy <src> <dst> --recursive=true --overwrite=false",
+              "azcopy sync <src> <dst> --delete-destination=true",
+              "azcopy jobs resume --purge-extra"
+            ],
+            "correct": "azcopy sync <src> <dst> --delete-destination=true"
+          },
+          {
+            "id": "Target_C",
+            "label": "Keyless AzCopy Authentication",
+            "options": [
+              "Pass --account-key with the secondary key because secondary keys bypass allowSharedKeyAccess",
+              "Assign the Subscription Owner role only (without data-plane RBAC) and run azcopy login",
+              "Run azcopy login with an Entra identity holding Storage Blob Data Contributor RBAC"
+            ],
+            "correct": "Run azcopy login with an Entra identity holding Storage Blob Data Contributor RBAC"
+          }
+        ]
+      },
+      "answerMarkdown": "1. At `100 Mbps`, `45 TB` takes `>40 days` continuously — **Azure Data Box** (`80 TB` usable) ships offline in days!\n2. **`azcopy sync`** compares timestamps/MD5s incrementally, and **`--delete-destination=true`** prunes extra destination files (`azcopy copy` never deletes extraneous destination blobs).\n3. **`azcopy login`** authenticates via Entra ID OAuth and requires **data-plane RBAC** (`Storage Blob Data Contributor` — `Owner` alone fails!)."
+    },
+    {
+      "id": "az104-hard-18",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Azure Files SMB Port 445 Blocking & Share-Level vs NTFS ACLs",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "After migrating a departmental file share to **Azure Files** (`AD DS` identity-based auth enabled): (1) remote home workers receive `System error 53` when running `net use Z: \\\\sthr01.file.core.windows.net\\hr`, and (2) an HR manager inside the corporate office who holds **`Storage File Data SMB Share Contributor`** gets **`Access Denied`** opening subfolder `\\\\sthr01.file.core.windows.net\\hr\\payroll`. Which **TWO** root causes and remediations are accurate? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure Files identity-based auth evaluates **BOTH** Azure RBAC Share-level permissions **AND** Windows **NTFS file/folder ACLs** (most restrictive wins) — mount the share using an identity holding **`Storage File Data SMB Share Elevated Contributor`** (or Storage Account Key for initial setup) to grant the HR manager NTFS permissions on `\\hr\\payroll`."
+        },
+        {
+          "key": "B",
+          "text": "Azure Files ignores Windows NTFS ACLs completely once `Storage File Data SMB Share Contributor` is assigned in Azure RBAC."
+        },
+        {
+          "key": "C",
+          "text": "Switch the remote workers' `net use` command to **TCP port 80** because Azure Files SMB automatically falls back to HTTP."
+        },
+        {
+          "key": "D",
+          "text": "Residential ISPs commonly block outbound **TCP port 445** — route remote clients over a **Point-to-Site (P2S) VPN** (or ExpressRoute) to a **Private Endpoint** in Azure (or use SMB over QUIC on supported servers)."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "D"
+      ],
+      "answerMarkdown": "- **ISP Port 445 Blocking:** Residential/hotel ISPs commonly block outbound **TCP 445** — tunnel remote clients over **P2S VPN + Private Endpoint** (or SMB over QUIC).\n- **Share-Level RBAC + NTFS ACLs:** Azure Files identity-based auth evaluates **BOTH** Azure RBAC share permissions **AND** Windows **NTFS ACLs** (most restrictive wins). Modifying NTFS ACLs requires **`Storage File Data SMB Share Elevated Contributor`**!"
+    },
+    {
+      "id": "az104-hard-19",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Storage Redundancy (`GZRS` vs `RA-GZRS`) & Secondary Read Behavior",
+      "questionType": "single",
+      "question": "An analytics app needs **continuous read access to blobs from the paired secondary region (`westus`) during normal healthy operations** (while `eastus` is primary) to offload reporting traffic, AND wants zone redundancy in the primary region. Storage Account `streport01` is currently configured as **`Standard_GZRS`**. What fails today and how must you configure both Storage and the application?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Keep `Standard_GZRS` and add `?region=secondary` to the primary blob URL so Azure serves reads from `westus`."
+        },
+        {
+          "key": "B",
+          "text": "Switch `streport01` to **`Standard_ZRS`** because ZRS replicates synchronously across `eastus` and `westus`."
+        },
+        {
+          "key": "C",
+          "text": "`Standard_GZRS` automatically load-balances GET requests across both `eastus` and `westus` on `streport01.blob.core.windows.net` with synchronous zero-lag consistency."
+        },
+        {
+          "key": "D",
+          "text": "`Standard_GZRS` does **NOT** expose read access on the secondary region while primary is healthy — switch the account to **`Standard_RA-GZRS`** and explicitly point the reporting app to **`https://streport01-secondary.blob.core.windows.net`** (accepting **read-only** access and **eventual consistency** due to asynchronous geo-replication)."
+        }
+      ],
+      "correctOption": "D",
+      "answerMarkdown": "**Key AZ-104 Redundancy Distinction:**\n- **`GRS` / `GZRS`:** Secondary region is **unreadable** until a failover occurs!\n- **`RA-GRS` / `RA-GZRS`:** Exposes the secondary region for **read-only** access anytime, **BUT** applications must explicitly target the **`-secondary`** hostname (`<account>-secondary.blob.core.windows.net`) and tolerate **eventual consistency** (asynchronous geo-replication lag)!"
+    },
+    {
+      "id": "az104-hard-20",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Revoking a Leaked Service SAS Without Disrupting Production Keys",
+      "questionType": "reorder",
+      "question": "A vendor accidentally published a **Service SAS** URL for container `partner-drop` (`expiry = 6 months`, referencing Stored Access Policy `si=pol-vendor-2026`). Five other critical apps use `key1` and `key2` on the same Storage Account, so you MUST revoke the leaked SAS immediately **without breaking the other 5 apps**. Order the **4 exact steps**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s1",
+            "text": "Inspect the leaked SAS URI and confirm it contains `si=pol-vendor-2026` (proving it is bound to a **Stored Access Policy** rather than an ad-hoc SAS)."
+          },
+          {
+            "id": "s3",
+            "text": "Query `StorageBlobLogs` in Log Analytics for unauthorized `GetBlob`/`PutBlob` requests matching the leaked `si=pol-vendor-2026` window."
+          },
+          {
+            "id": "d2",
+            "text": "Disable Blob Soft Delete so the leaked SAS expires automatically within 60 seconds."
+          },
+          {
+            "id": "d1",
+            "text": "Immediately regenerate **BOTH `key1` AND `key2`** simultaneously to kill all active tokens across the account."
+          },
+          {
+            "id": "s2",
+            "text": "Delete `pol-vendor-2026` (or set its expiry timestamp to the past) on container `partner-drop` (`az storage container policy delete`), instantly revoking the leaked SAS without rotating `key1` or `key2`."
+          },
+          {
+            "id": "s4",
+            "text": "Transition future external partner shares to short-lived **User Delegation SAS** tokens (Entra-signed, max 7 days, revocable via `az storage account revoke-delegation-keys`)."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "If a leaked **Service SAS** is ad-hoc (no `si=` policy), the ONLY way to revoke it is rotating the signing Account Key (which breaks other apps using that key!). Because this SAS references Stored Access Policy **`pol-vendor-2026`**, deleting or back-dating that policy (`s2`) **instantly revokes the leaked SAS** with zero blast radius to `key1`/`key2`!"
+    },
+    {
+      "id": "az104-hard-21",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Storage Encryption Scopes, CMK Auto-Rotation & Double Encryption",
+      "questionType": "dropdown",
+      "question": "A regulated bank deploys Storage Account `stbank01` requiring (1) double encryption at rest (service + hardware infrastructure layers), (2) distinct Customer-Managed Keys per container inside the same Storage Account, and (3) zero-touch Key Vault key version rotation. Select the exact Azure Storage rules.",
+      "dropdownConfig": {
+        "promptTemplate": "1. When can **Infrastructure Encryption** (double encryption) be enabled on `stbank01`? [Target_A]\n2. How do you enforce separate CMKs per Blob Container inside ONE Storage Account? [Target_B]\n3. How do you enable automatic CMK key-version rotation in Azure Storage? [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Infrastructure Encryption Timing",
+            "options": [
+              "ONLY at Storage Account creation time — it cannot be enabled on an existing account",
+              "Automatically whenever you switch from LRS to GRS",
+              "Anytime via az storage account update --require-infrastructure-encryption true"
+            ],
+            "correct": "ONLY at Storage Account creation time — it cannot be enabled on an existing account"
+          },
+          {
+            "id": "Target_B",
+            "label": "Per-Container CMK Isolation",
+            "options": [
+              "Impossible — Azure Storage strictly enforces one single encryption key per entire Storage Account",
+              "Create separate Storage Encryption Scopes pointing to distinct Key Vault keys and set each container's default encryption scope",
+              "Assign a different Disk Encryption Set directly onto each blob container"
+            ],
+            "correct": "Create separate Storage Encryption Scopes pointing to distinct Key Vault keys and set each container's default encryption scope"
+          },
+          {
+            "id": "Target_C",
+            "label": "CMK Auto-Rotation Config",
+            "options": [
+              "Store the raw RSA private key inside an App Setting",
+              "Pin the exact 32-character Key Version GUID in the Storage Account encryption blade",
+              "Bind the Key Vault key using a versionless key URI (omitting the specific key version GUID)"
+            ],
+            "correct": "Bind the Key Vault key using a versionless key URI (omitting the specific key version GUID)"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Infrastructure Encryption (Double Encryption)** is immutable and MUST be enabled **at Storage Account creation**.\n2. **Encryption Scopes** allow container-level (and even per-blob) isolation with separate CMKs inside one Storage Account.\n3. Omitting the key version (**versionless key URI**) lets Azure Storage automatically pick up newly rotated Key Vault key versions!"
+    },
+    {
+      "id": "az104-hard-22",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "VM Ephemeral Temp Disk & `Ds_v5` vs `Dds_v5` SKU Resize Trap",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "A stateful Redis cache was placed on `/mnt/cache` (`/dev/sdb`, the local temporary disk) of a **`Standard_D4s_v3`** Linux VM. An engineer attempts to resize the VM directly to **`Standard_D8s_v5`** to double vCPUs. Which **TWO** critical Azure VM behaviors cause operational failure or data loss? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Resizing a VM from `v3` to `v5` automatically strips Platform-Managed Encryption from the Managed OS Disk."
+        },
+        {
+          "key": "B",
+          "text": "`Standard_D8s_v5` has **NO local temporary disk** (only **`Dds_v5`** SKUs with the **`d`** letter include a local NVMe temp disk) — Azure blocks resizing directly from a temp-disk SKU (`D4s_v3`) to a non-temp-disk SKU (`D8s_v5`), requiring either resizing to **`Standard_D8ds_v5`** or recreating the VM with a persistent **Managed Data Disk**."
+        },
+        {
+          "key": "C",
+          "text": "Any VM deallocation, host redeployment, or resize **permanently wipes the ephemeral local temporary disk (`/dev/sdb` / `/mnt`)**, destroying all unbacked files in `/mnt/cache`."
+        },
+        {
+          "key": "D",
+          "text": "`Standard_D8s_v5` drops support for Premium SSD Managed Disks even though `s` is present in the SKU name."
+        }
+      ],
+      "correctOptions": [
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "**Dual AZ-104 VM SKU & Disk Trap:**\n- **Ephemeral Local Disk:** Local temp storage (`/mnt` on Linux, `D:` on Windows) is wiped on deallocation, redeployment, or resize — always store stateful data on a **Managed Data Disk**.\n- **`Ds_v5` vs `Dds_v5`:** In `v5` SKUs, **`s`** = Premium Storage capable, while **`d`** = local temp disk (`Standard_D8ds_v5`). Azure blocks direct resizing from a VM size *with* a temp disk (`D4s_v3`) to a VM size *without* a temp disk (`D8s_v5`)!"
+    },
+    {
+      "id": "az104-hard-23",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Bicep `targetScope`, `what-if` & ARM Complete Mode Trap",
+      "questionType": "dropdown",
+      "question": "Complete the Bicep deployment workflow that creates a **new Resource Group** (`rg-prod`) AND deploys a Storage Account inside it, then evaluate ARM **`Complete` vs `Incremental`** deployment mode risk.",
+      "dropdownConfig": {
+        "promptTemplate": "main.bicep:\ntargetScope = '[Target_A]'\nresource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = { name: 'rg-prod', location: 'eastus2' }\nmodule stMod './storage.bicep' = { name: 'deploySt', scope: rg }\n\n1. Safe CLI command to preview additions/modifications/deletions BEFORE executing `main.bicep`: [Target_B]\n2. If someone later runs `az deployment group create -g rg-prod --mode Complete --template-file storage.bicep` while an existing VM `vm-erp01` lives inside `rg-prod` (NOT declared in `storage.bicep`), what happens to `vm-erp01`? [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Bicep targetScope",
+            "options": [
+              "managementGroup",
+              "resourceGroup",
+              "subscription",
+              "tenant"
+            ],
+            "correct": "subscription"
+          },
+          {
+            "id": "Target_B",
+            "label": "Subscription Preview Command",
+            "options": [
+              "az deployment group what-if -g rg-prod --template-file main.bicep",
+              "az deployment sub what-if --location eastus2 --template-file main.bicep",
+              "az bicep build --validate-only main.bicep"
+            ],
+            "correct": "az deployment sub what-if --location eastus2 --template-file main.bicep"
+          },
+          {
+            "id": "Target_C",
+            "label": "Complete Mode Impact",
+            "options": [
+              "ARM ignores vm-erp01 and only updates resources listed in storage.bicep",
+              "ARM stops vm-erp01 temporarily and restarts it after deployment",
+              "ARM DELETES vm-erp01 because Complete mode removes any resource in rg-prod absent from the template"
+            ],
+            "correct": "ARM DELETES vm-erp01 because Complete mode removes any resource in rg-prod absent from the template"
+          }
+        ]
+      },
+      "answerMarkdown": "1. Provisioning a `resourceGroups` resource requires **`targetScope = 'subscription'`** (default is `resourceGroup`).\n2. Previewing a subscription-scoped Bicep file requires **`az deployment sub what-if --location <region>`** (`--location` stores deployment metadata!).\n3. **Deadly ARM Trap:** **`--mode Complete`** **DELETES** every resource inside the target Resource Group that is not declared in the template (default is `Incremental`)!"
+    },
+    {
+      "id": "az104-hard-24",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Offline Linux VM Boot Rescue (`az vm repair`)",
+      "questionType": "reorder",
+      "question": "A production Ubuntu VM (`vm-db01`) fails to boot after a broken `/etc/fstab` edit (`SSH port 22 unreachable`, and **Boot Diagnostics was disabled** so Serial Console cannot connect). Order the **4 exact Azure CLI offline recovery steps**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s4",
+            "text": "Run `az vm repair restore -g rg-prod -n vm-db01 --yes` to swap the repaired OS disk back onto `vm-db01` and boot it cleanly."
+          },
+          {
+            "id": "s1",
+            "text": "Run `az vm repair create -g rg-prod -n vm-db01 --repair-username rescue --copy-disk-name os-copy` to provision a temporary rescue VM with a copy of the broken OS disk attached as a data disk."
+          },
+          {
+            "id": "s2",
+            "text": "SSH into the rescue VM, mount the broken OS partition (`lsblk`, `mount /dev/sdc1 /mnt/fix`), and repair `/mnt/fix/etc/fstab` using `UUID=` and the `nofail` mount option."
+          },
+          {
+            "id": "d2",
+            "text": "Delete `vm-db01` and its OS disk first, then run `az vm repair restore`."
+          },
+          {
+            "id": "d1",
+            "text": "Run `az vm redeploy -g rg-prod -n vm-db01` so Azure automatically repairs the corrupt `/etc/fstab` file on a new host."
+          },
+          {
+            "id": "s3",
+            "text": "Flush buffers and cleanly unmount `/mnt/fix` (`umount /mnt/fix`) on the rescue VM so filesystem metadata is consistent."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "`az vm redeploy` (`d1`) merely migrates the VM to a new physical Azure node with the **exact same broken OS disk**! **`az vm repair create` -> mount & fix `/etc/fstab` -> `umount` -> `az vm repair restore`** is the official AZ-104 offline OS-disk rescue workflow."
+    },
+    {
+      "id": "az104-hard-25",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Availability Sets vs Availability Zones Immutability & SLA",
+      "questionType": "single",
+      "question": "A critical Windows VM (`vm-billing01`, `Standard_D4s_v5`, Premium SSD) was deployed standalone in `eastus` with **no Availability Option selected** (`99.9%` SLA). Management now mandates **99.99% VM uptime SLA** surviving an entire datacenter power/cooling failure inside `eastus`. What MUST you do?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Deploy a second VM into the same **Availability Set** (which delivers `99.99%` SLA across separate physical datacenters)."
+        },
+        {
+          "key": "B",
+          "text": "Change `vm-billing01`'s OS disk from Premium SSD to Ultra Disk to raise its single-VM SLA from `99.9%` to `99.99%`."
+        },
+        {
+          "key": "C",
+          "text": "You **cannot** assign an existing standalone VM to an Availability Set or change its Availability Zone in-place — you must **recreate/deploy at least 2 VMs across different Availability Zones** (using snapshots/disks or Azure Resource Mover / zonal rebuild) to achieve **`99.99%` SLA** and datacenter-level isolation."
+        },
+        {
+          "key": "D",
+          "text": "Deallocate `vm-billing01` and move it into an existing **Availability Set** (`2` Fault Domains, `5` Update Domains) in-place via Azure Portal."
+        }
+      ],
+      "correctOption": "C",
+      "answerMarkdown": "**Key AZ-104 VM Availability Rules:**\n- **Single VM + Premium/Ultra SSD:** `99.9%` SLA.\n- **2+ VMs in an Availability Set:** **`99.95%` SLA** (protects against rack/hardware faults inside ONE datacenter, NOT full datacenter outages!).\n- **2+ VMs across >=2 Availability Zones:** **`99.99%` SLA** (physically separate datacenters with independent power/cooling/networking!).\n- **Immutability Trap:** You **CANNOT** add an existing VM to an Availability Set or change its Availability Zone after creation — you must recreate the VM (or use zonal move/snapshot rebuild)!"
+    },
+    {
+      "id": "az104-hard-26",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "VMSS Autoscale Flapping, Rule Logic & Scale-In Policies",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "A Virtual Machine Scale Set (`min=2, max=12`) scales out when `Avg CPU > 75% (5m)` and scales in when `Avg CPU < 70% (5m)` with a `1 minute` cooldown. Production suffers continuous **flapping** (adding and removing instances every 2 minutes) AND long-running worker jobs on the **newest** instances keep getting killed first during scale-in. Which **THREE** fixes/rules apply? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Remember Azure Autoscale rule evaluation logic: multiple **scale-out rules** fire when **ANY (`OR`)** rule matches, whereas multiple **scale-in rules** fire ONLY when **ALL (`AND`)** rules are simultaneously satisfied."
+        },
+        {
+          "key": "B",
+          "text": "Set cooldown to `0 minutes` and raise scale-in CPU to `< 74%` to make scaling smoother."
+        },
+        {
+          "key": "C",
+          "text": "Create a wide **threshold deadband** (e.g., scale out `> 75%`, scale in `< 35%`) AND increase the **cooldown period** (e.g., `5–10 minutes`) so CPU averages settle before evaluating again."
+        },
+        {
+          "key": "D",
+          "text": "Multiple scale-in rules fire whenever **ANY (`OR`)** single scale-in metric dips below threshold."
+        },
+        {
+          "key": "E",
+          "text": "Change the VMSS **Scale-In Policy** from `Default` (which balances across zones/FDs and then terminates the **highest instance ID / newest VM**) to **`OldestVM`**, or enable **Instance Protection (`Protect from scale-in`)** on busy workers."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "C",
+        "E"
+      ],
+      "answerMarkdown": "- **Eliminate Flapping:** Narrow margins (`75%` vs `70%`) plus a `1m` cooldown cause constant scale thrashing — widen the deadband (`> 75%` out / `< 35%` in) and raise cooldown (`5–10m`).\n- **Protect New Workers:** VMSS **`Default`** scale-in removes the **highest instance ID (newest VM)** after balancing across zones/FDs — switch to **`OldestVM`** or enable **Instance Protection (`Protect from scale-in`)**.\n- **Autoscale Rule Logic:** Multiple **scale-out rules** evaluate with **`OR`** (any rule triggers expansion), while multiple **scale-in rules** evaluate with **`AND`** (ALL rules must drop below threshold before shrinking!)."
+    },
+    {
+      "id": "az104-hard-27",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Managed Disk Performance Tiers, OS Disk Resize & Shrink Rules",
+      "questionType": "dropdown",
+      "question": "Manage three urgent Managed Disk tasks on a production Windows SQL Server VM (`P10` 128 GiB Premium SSD OS disk + `P10` 128 GiB data disk `F:\\` + `P30` 1 TiB archive data disk `G:\\`).",
+      "dropdownConfig": {
+        "promptTemplate": "1. Boost `F:\\` data disk IOPS temporarily from `500 IOPS (P10)` to `5,000 IOPS (P30)` for month-end batch WITHOUT resizing GiB or restarting the VM: [Target_A]\n2. Expand the Windows **OS Disk (`C:\\`)** from `128 GiB` to `256 GiB`: [Target_B]\n3. Shrink the `1 TiB` `G:\\` data disk in-place down to `512 GiB` to cut costs: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Live IOPS Boost Without Resize",
+            "options": [
+              "Change the Premium SSD Performance Tier from P10 to P30 live (upgrades anytime; downgrades allowed once every 12 hours)",
+              "Convert the disk to Standard HDD because Standard HDD supports burst to 5,000 IOPS",
+              "Must deallocate the VM and resize the disk to 1,024 GiB first"
+            ],
+            "correct": "Change the Premium SSD Performance Tier from P10 to P30 live (upgrades anytime; downgrades allowed once every 12 hours)"
+          },
+          {
+            "id": "Target_B",
+            "label": "OS Disk Expansion Rule",
+            "options": [
+              "Detach the OS disk while the VM is Running and resize it",
+              "Deallocate the VM first, expand the OS disk size in Azure, start the VM, then extend the OS partition inside Windows Disk Management",
+              "Expand the OS disk live while the VM stays Running — Windows auto-extends C:\\ with zero downtime"
+            ],
+            "correct": "Deallocate the VM first, expand the OS disk size in Azure, start the VM, then extend the OS partition inside Windows Disk Management"
+          },
+          {
+            "id": "Target_C",
+            "label": "Disk Shrink Support",
+            "options": [
+              "Supported live only on Ultra Disks",
+              "Supported via az disk update --size-gb 512 once deallocated",
+              "Unsupported — Azure Managed Disks CANNOT be shrunk in-place; attach a new 512 GiB disk, copy data, and delete the old disk"
+            ],
+            "correct": "Unsupported — Azure Managed Disks CANNOT be shrunk in-place; attach a new 512 GiB disk, copy data, and delete the old disk"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Performance Tiers (Premium SSD):** Let you temporarily burst IOPS/throughput (`P10 -> P30`) **live without expanding GiB** (note the **12-hour** cooldown before downgrading back!).\n2. **OS Disk Resize:** Unlike eligible data disks (which support live expand with conditions), expanding an **OS Disk** strictly requires **deallocating the VM**, expanding in Azure, and extending the partition inside the OS.\n3. **Zero In-Place Shrink:** Azure Managed Disks can **NEVER** be shrunk in-place to protect against data corruption!"
+    },
+    {
+      "id": "az104-hard-28",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "App Service Plan Minimum Tier Matrix",
+      "questionType": "single",
+      "question": "A web app currently runs on an **App Service Plan (`Basic B2`)**. Management requires ALL four of the following features at the **lowest possible App Service Plan tier**:\n1. **Deployment Slots** (`production` + `staging`)\n2. **Autoscale rules** based on CPU and HTTP Queue Length\n3. **Daily Automated Backups**\n4. **Custom Domain + TLS Certificate**\n\nWhich minimum tier must you scale up to?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Scale up to **`Isolated v2 (I1v2)`** because only App Service Environments support Deployment Slots and Automated Backups."
+        },
+        {
+          "key": "B",
+          "text": "Scale up to **`Standard (S1)`** — `Basic` supports manual scaling (up to 3 instances) and custom TLS, **but lacks Deployment Slots, Autoscale, and Automated Backups**, all of which unlock starting at **`Standard`** (up to 5 slots, 10 autoscale instances, daily backups)."
+        },
+        {
+          "key": "C",
+          "text": "Scale down to **`Shared (D1)`** because Shared supports Custom Domains, Deployment Slots, and Autoscale."
+        },
+        {
+          "key": "D",
+          "text": "Stay on **`Basic B3`** (scaling from B2 to B3 unlocks Deployment Slots and Autoscale)."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "**Essential AZ-104 App Service Tier Thresholds:**\n- **`Free (F1)` / `Shared (D1)`:** Dev/test only; no TLS (`Shared` has custom domain, no TLS), no scale-out, no slots.\n- **`Basic (B1–B3)`:** Custom domain + TLS, manual scale up to 3 instances, Always On — **NO Deployment Slots, NO Autoscale, NO Automated Backups!**\n- **`Standard (S1–S3)`:** Minimum tier unlocking **Deployment Slots (up to 5)**, **Autoscale (up to 10 instances)**, and **Daily Backups**!\n- **`Premium v3 (P0v3–P5mv3)`:** Needed only for up to **20 slots**, **30 instances**, **Availability Zone redundancy**, or higher memory/compute."
+    },
+    {
+      "id": "az104-hard-29",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "App Service `ARR Affinity`, `Always On` & Zero-Downtime Warm-Up",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "A **stateless** REST API runs on `4` Azure App Service `P1v3` instances (`staging` + `production`). Two issues hit production: (1) during load tests from an enterprise API gateway, **Worker #1 hits 100% CPU while Workers #2–#4 stay at 4%**, and (2) right after swapping `staging -> production`, users see **`503` errors for 40 seconds** while workers cold-start. Which **TWO** settings fix both outages? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Enable **`Always On`** AND configure **`WEBSITE_SWAP_WARMUP_PING_PATH`** (e.g. `/api/health`) plus **`WEBSITE_SWAP_WARMUP_PING_STATUSES`** (e.g. `200,204`) so Azure warms up `staging` workers and holds the VIP flip until healthy status codes return."
+        },
+        {
+          "key": "B",
+          "text": "Disable **`Always On`** so idle worker processes recycle faster before each slot swap."
+        },
+        {
+          "key": "C",
+          "text": "Enable **`ARR Affinity = On`** to force round-robin distribution across all 4 workers."
+        },
+        {
+          "key": "D",
+          "text": "Set **`ARR Affinity` (`clientAffinityEnabled`) = `Off`** so the App Service front-end stops pinning a client's `ARRAffinity` cookie to a single worker and load-balances stateless API calls evenly across all 4 instances."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "D"
+      ],
+      "answerMarkdown": "- **ARR Affinity (`Off`):** Sticky session cookies (`ARR Affinity = On`) pin all requests from one API gateway client onto a single worker — disable **`ARR Affinity`** for stateless APIs so traffic balances evenly across all 4 workers.\n- **Cold-Start Prevention:** Enable **`Always On`** and configure **`WEBSITE_SWAP_WARMUP_PING_PATH`** + **`WEBSITE_SWAP_WARMUP_PING_STATUSES`** so Azure pre-warms `staging` workers and holds the VIP swap until healthy responses return!"
+    },
+    {
+      "id": "az104-hard-30",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Azure Container Instances (ACI) Restart Policies, Volumes & ACR Auth",
+      "questionType": "dropdown",
+      "question": "Configure three production **Azure Container Instances (ACI)** workloads using exact AZ-104 platform settings.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Nightly ETL batch container that should run once, retry ONLY if it crashes (`exit != 0`), and stop cleanly on `exit 0`: [Target_A]\n2. Persistent read-write storage mount surviving ACI container restart and recreation: [Target_B]\n3. Passwordless image pull from a private Azure Container Registry (`adminUserEnabled: false`): [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "ACI Batch Restart Policy",
+            "options": [
+              "OnFailure",
+              "Always",
+              "Never"
+            ],
+            "correct": "OnFailure"
+          },
+          {
+            "id": "Target_B",
+            "label": "ACI Persistent Volume Type",
+            "options": [
+              "emptyDir volume mount",
+              "Azure Files Share (azureFile volume mount)",
+              "Local container overlay filesystem"
+            ],
+            "correct": "Azure Files Share (azureFile volume mount)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Passwordless ACR Auth",
+            "options": [
+              "Grant Reader role on the ACR resource group to the ACI subnet",
+              "Enable anonymous pull on Basic ACR",
+              "Assign a User-Assigned or System-Assigned Managed Identity to ACI with AcrPull role on ACR"
+            ],
+            "correct": "Assign a User-Assigned or System-Assigned Managed Identity to ACI with AcrPull role on ACR"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **`OnFailure`** restarts the container only on non-zero exit codes (default `Always` loops forever even after exit `0`, wasting money; `Never` skips crash retries!).\n2. **`Azure Files`** (`azureFile`) provides durable shared storage across ACI restarts (`emptyDir` is wiped when the container group stops/restarts!).\n3. **Managed Identity + `AcrPull`** enables secure, passwordless ACR pulls without enabling the ACR Admin User (and `Reader` alone cannot pull image layers!)."
+    },
+    {
+      "id": "az104-hard-31",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Capturing a Generalized VM Image to Azure Compute Gallery",
+      "questionType": "reorder",
+      "question": "You hardened a golden Ubuntu VM (`vm-gold`) in `eastus` and must replicate it as a **Generalized** image across `eastus`, `westeurope`, and `centralus` via **Azure Compute Gallery (ACG)** to deploy multi-region VMSS instances. Order the **4 exact steps**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "Create an **Azure Compute Gallery**, a `Generalized` Image Definition (`Gen2`), and an **Image Version** from `vm-gold` specifying target replica regions `eastus`, `westeurope`, and `centralus`."
+          },
+          {
+            "id": "d1",
+            "text": "Capture the Generalized Image Version while `vm-gold` stays in the `Running` power state without deallocating."
+          },
+          {
+            "id": "s2",
+            "text": "Deallocate `vm-gold` (`az vm deallocate`) and mark it generalized in Azure (`az vm generalize`)."
+          },
+          {
+            "id": "d2",
+            "text": "Restart `vm-gold` after running `waagent -deprovision+user` and `az vm generalize` to continue running production workloads on it."
+          },
+          {
+            "id": "s4",
+            "text": "Deploy the cross-region VMSS instances referencing the Azure Compute Gallery Image Version resource ID."
+          },
+          {
+            "id": "s1",
+            "text": "Run `sudo waagent -deprovision+user -force` inside `vm-gold` to strip machine-specific SSH host keys, user credentials, and hostname (understanding `vm-gold` is permanently non-reusable afterward!)."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "**Generalized Image Pipeline:** `waagent -deprovision+user` (Linux) or `sysprep /generalize /oobe /shutdown` (Windows) -> **`az vm deallocate` + `az vm generalize`** -> **Azure Compute Gallery Image Version** with multi-region replication -> **VMSS deployment**. *Trap:* Never reuse a generalized source VM (`d2` — it cannot be un-generalized!), and if you need an intact copy without stripping host identity, capture a **Specialized** image instead!"
+    },
+    {
+      "id": "az104-hard-32",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "App Service Regional VNet Integration vs Private Endpoints",
+      "questionType": "single",
+      "question": "App Service `app-portal` (`P1v3`) has **Regional VNet Integration** connected to delegated subnet `snet-appint` (which has UDR `0.0.0.0/0 -> Azure Firewall 10.0.1.4`) AND has **`vnetRouteAllEnabled = true`**. Two problems occur: (1) On-premises users cannot reach `app-portal` privately via `snet-appint`, and (2) `app-portal`'s outbound HTTPS calls to `api.partner.com` started timing out immediately after enabling `vnetRouteAllEnabled`. Why?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Regional VNet Integration handles **OUTBOUND traffic ONLY** (private **INBOUND** access strictly requires a **Private Endpoint** in a separate subnet!), AND **`vnetRouteAllEnabled = true`** forced `app-portal`'s outbound internet calls through `snet-appint`'s `0.0.0.0/0` UDR into Azure Firewall (`10.0.1.4`), which lacks an outbound allow rule for `api.partner.com`."
+        },
+        {
+          "key": "B",
+          "text": "`vnetRouteAllEnabled = true` disables DNS resolution on App Service plans below `Isolated v2`."
+        },
+        {
+          "key": "C",
+          "text": "App Service Regional VNet Integration ignores Route Tables (UDRs) attached to `snet-appint`."
+        },
+        {
+          "key": "D",
+          "text": "Regional VNet Integration handles **INBOUND traffic ONLY**, while Private Endpoints handle outbound internet egress."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Top AZ-104 App Service Networking Law:**\n- **Regional VNet Integration** = **OUTBOUND ONLY** (App Service -> VNet / Firewall / on-prem). With **`vnetRouteAllEnabled = true`**, even public internet calls (`0.0.0.0/0`) follow the subnet's UDR & NSG (so Azure Firewall must allow `api.partner.com:443`!).\n- **Private Endpoint** = **INBOUND ONLY** (Clients/VNet/on-prem -> App Service privately)!"
+    },
+    {
+      "id": "az104-hard-33",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Azure Container Registry (ACR) SKUs, Geo-Replication & ACR Tasks",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Security and platform teams specify three requirements for **Azure Container Registry (`acr-corp`)**:\n1. Zero public internet access (**Private Endpoint** only).\n2. Active **Geo-Replication** across `eastus` and `westeurope` using a single registry login endpoint (`acrcorp.azurecr.io`).\n3. Automated container image builds & OS base-image patch rebuilds in the cloud without running local Docker daemons or storing ACR Admin passwords.\n\nWhich **THREE** configurations satisfy all requirements? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Deploy `acr-corp` on the **`Standard`** tier because Standard supports Geo-Replication and Private Endpoints up to 100 GiB."
+        },
+        {
+          "key": "B",
+          "text": "Provision `acr-corp` on the **`Premium`** tier — BOTH **Private Endpoints (Private Link)** AND **Geo-Replication** strictly require **`Premium`** (Basic and Standard do NOT support either!)."
+        },
+        {
+          "key": "C",
+          "text": "Use **ACR Tasks** (`az acr build` / `az acr task create`) with **base-image update triggers** to build and auto-rebuild images directly inside Azure without local Docker."
+        },
+        {
+          "key": "D",
+          "text": "Enable the ACR **Admin User** so every Container App and ACI group shares one static registry password."
+        },
+        {
+          "key": "E",
+          "text": "Disable the ACR **Admin User** (`--admin-enabled false`) and authenticate compute/CI identities via Microsoft Entra RBAC (**`AcrPull`** / **`AcrPush`**)."
+        }
+      ],
+      "correctOptions": [
+        "B",
+        "C",
+        "E"
+      ],
+      "answerMarkdown": "- **ACR `Premium` Exclusives:** Both **Private Endpoints (Private Link)** and **Geo-Replication** strictly require **`Premium`** (along with Content Trust, Zone Redundancy, and CMK — Basic and Standard lack them!).\n- **ACR Tasks:** Execute cloud container builds and automated base-image patch rebuilds with zero local Docker daemon.\n- **RBAC Over Admin User:** Disable the single-password Admin User and authenticate compute/CI via Entra ID **`AcrPull`** / **`AcrPush`**!"
+    },
+    {
+      "id": "az104-hard-34",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Azure Container Apps (ACA) Networking, KEDA & Key Vault Secrets",
+      "questionType": "dropdown",
+      "question": "Configure a secure microservice deployment on **Azure Container Apps (ACA)** inside a VNet-integrated Workload Profiles environment (`vnet-prod`).",
+      "dropdownConfig": {
+        "promptTemplate": "1. Expose internal app `aca-ledger` ONLY to other apps inside the same ACA Environment / VNet (never public internet): [Target_A]\n2. Scale background consumer `aca-worker` down to `0` replicas when idle and burst to `20` based on Azure Service Bus queue depth: [Target_B]\n3. Inject a database password from Azure Key Vault into `aca-ledger` without hardcoding plaintext in Bicep/ARM: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "ACA Private Ingress Setting",
+            "options": [
+              "Enable Ingress set to Limited to Container Apps Environment (internal) inside an internal VNet-integrated ACA Environment",
+              "Set Ingress to Accepting traffic from anywhere and block port 443 in the Dockerfile",
+              "Disable Ingress completely (Ingress = Disabled) so other apps can call it via HTTP"
+            ],
+            "correct": "Enable Ingress set to Limited to Container Apps Environment (internal) inside an internal VNet-integrated ACA Environment"
+          },
+          {
+            "id": "Target_B",
+            "label": "ACA Scale-to-Zero Trigger",
+            "options": [
+              "Configure a Memory utilization scale rule with minReplicas: 0",
+              "Configure a KEDA azure-servicebus scale rule with minReplicas: 0 and maxReplicas: 20",
+              "Configure a CPU utilization scale rule with minReplicas: 0"
+            ],
+            "correct": "Configure a KEDA azure-servicebus scale rule with minReplicas: 0 and maxReplicas: 20"
+          },
+          {
+            "id": "Target_C",
+            "label": "ACA Key Vault Secret Integration",
+            "options": [
+              "Enable public anonymous reads on Azure Key Vault",
+              "Store the plaintext password in an environment variable inside the container image",
+              "Grant the Container App's Managed Identity Key Vault Secrets User and reference keyVaultUrl inside ACA secrets[]"
+            ],
+            "correct": "Grant the Container App's Managed Identity Key Vault Secrets User and reference keyVaultUrl inside ACA secrets[]"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Internal Ingress (`Limited to Container Apps Environment`)** inside an internal VNet-integrated environment exposes private HTTP/gRPC endpoints without public internet exposure (disabling Ingress completely prevents ALL HTTP calls to the app!).\n2. Only **event-driven KEDA rules** (HTTP, TCP, Service Bus, Storage Queue) support **`minReplicas: 0`** — CPU and Memory rules NEVER scale down to zero!\n3. **Managed Identity + `Key Vault Secrets User` + `keyVaultUrl`** injects secrets dynamically with zero plaintext credentials."
+    },
+    {
+      "id": "az104-hard-35",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "VM Custom Script Extension Outbound, Identity & Timeout Traps",
+      "questionType": "single",
+      "question": "A Bicep template deploys a private Linux VM (no Public IP, subnet UDR `0.0.0.0/0 -> Azure Firewall`) and runs **`CustomScript`** (`Microsoft.Azure.Extensions`) to download `setup.sh` from a **private** Blob container in `stscripts01` (`allowSharedKeyAccess = false`). The VM succeeds, yet the Bicep deployment hangs and fails after **90 minutes** with a download error. What explains BOTH the failure AND the exact 90-minute delay?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Custom Script Extension requires opening inbound TCP port 22 from `0.0.0.0/0` so Azure ARM can SSH into the VM."
+        },
+        {
+          "key": "B",
+          "text": "Custom Script Extension only runs on Windows VMs and cannot download files from Azure Blob Storage on Linux."
+        },
+        {
+          "key": "C",
+          "text": "The **Custom Script Extension executes INSIDE the guest VM OS** — it failed because the VM lacked outbound network access (Firewall allow rule or Storage Private Endpoint) and/or a Managed Identity holding **`Storage Blob Data Reader`** to download `setup.sh`, and **Custom Script Extension enforces a hard 90-minute execution timeout** (plus only ONE Custom Script Extension can run per VM)."
+        },
+        {
+          "key": "D",
+          "text": "Azure Resource Manager downloads `setup.sh` on the control plane using the deployer's Entra token, so VM network rules and Managed Identities are irrelevant."
+        }
+      ],
+      "correctOption": "C",
+      "answerMarkdown": "**Classic AZ-104 VM Extension Trap:**\n- **Guest-OS Execution:** **Custom Script Extension** executes via the VM Agent **inside the guest OS** (not on ARM control plane, and never needs inbound SSH) — so downloading a private blob with `allowSharedKeyAccess = false` requires guest-OS outbound network access (Firewall rule or Storage Private Endpoint) AND a VM **Managed Identity** holding **`Storage Blob Data Reader`**.\n- **Hard Limits:** Custom Script Extension enforces a **90-minute execution timeout** and allows **only 1 Custom Script Extension per VM**!"
+    },
+    {
+      "id": "az104-hard-36",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "NSG Double Evaluation (Subnet NSG + NIC NSG)",
+      "questionType": "dropdown",
+      "question": "A packet arrives from public internet (`203.0.113.5`) targeting VM `vm-web01`'s private port `443` via an external Standard Load Balancer. Both a **Subnet NSG** and a **NIC NSG** are attached. Evaluate the exact traffic path and outcome.",
+      "dropdownConfig": {
+        "promptTemplate": "Subnet NSG (`nsg-snet-web`): Priority `100` Allow `TCP 443` from `Any` | Priority `65500` DenyAllInBound.\nNIC NSG (`nsg-nic-web01`): Priority `150` Allow `TCP 443` from `10.0.0.0/8` | Priority `200` Deny `TCP 443` from `Internet` | Priority `65500` DenyAllInBound.\n\n1. Which NSG evaluates FIRST on **inbound** traffic? [Target_A]\n2. Final decision for the inbound packet from `203.0.113.5` to port `443`? [Target_B]\n3. When `vm-web01` initiates a NEW **outbound** TCP connection to `198.51.100.10:443`, which NSG evaluates FIRST? [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Inbound First NSG",
+            "options": [
+              "Subnet NSG",
+              "NIC NSG",
+              "Both merge into one combined table where lowest priority number wins globally"
+            ],
+            "correct": "Subnet NSG"
+          },
+          {
+            "id": "Target_B",
+            "label": "Inbound Final Decision",
+            "options": [
+              "Allowed — Subnet NSG Priority 100 overrides NIC NSG Priority 200 because 100 < 200",
+              "Denied — passes Subnet NSG (Priority 100), then independently hits NIC NSG Priority 200 Deny Internet",
+              "Allowed — Load Balancer traffic bypasses NIC NSGs automatically"
+            ],
+            "correct": "Denied — passes Subnet NSG (Priority 100), then independently hits NIC NSG Priority 200 Deny Internet"
+          },
+          {
+            "id": "Target_C",
+            "label": "Outbound First NSG",
+            "options": [
+              "Subnet NSG",
+              "NSGs do not inspect outbound connections",
+              "NIC NSG"
+            ],
+            "correct": "NIC NSG"
+          }
+        ]
+      },
+      "answerMarkdown": "**NSG Double Evaluation Law:** Subnet NSG and NIC NSG are **NEVER merged** — packets must pass **BOTH independently**!\n- **Inbound:** `Subnet NSG -> NIC NSG` (so Priority 100 Allow on Subnet does NOT override Priority 200 Deny on NIC!).\n- **Outbound:** `NIC NSG -> Subnet NSG`.\n- *(Note: Return traffic for an already-allowed connection is permitted automatically because NSGs are stateful!)*"
+    },
+    {
+      "id": "az104-hard-37",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Intra-Subnet East-West Filtering & `AllowVnetInBound` (65000)",
+      "questionType": "single",
+      "question": "Security requires blocking east-west SSH (`TCP 22`) **between VMs residing inside the exact same subnet (`10.2.1.0/24`)** while still permitting SSH from jump subnet `10.0.5.0/24`. Which NSG behavior and rule set catches engineers off guard?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Subnet NSGs cannot inspect traffic between two VMs in the same subnet; you must deploy an Azure Firewall inside `10.2.1.0/24`."
+        },
+        {
+          "key": "B",
+          "text": "Delete the default `AllowVnetInBound` (`65000`) rule directly from the NSG and add a rule at Priority `4096` to override Priority `100`."
+        },
+        {
+          "key": "C",
+          "text": "Simply placing both VMs into the same Application Security Group (`ASG`) automatically isolates them from each other on TCP 22."
+        },
+        {
+          "key": "D",
+          "text": "Azure's default **`AllowVnetInBound` (`Priority 65000`)** allows ALL intra-VNet AND intra-subnet traffic — you must attach an explicit custom rule **Priority `100` Allow `10.0.5.0/24 -> TCP 22`** paired with **Priority `200` Deny `10.2.1.0/24 -> 10.2.1.0/24 TCP 22`** (lower priority number beats higher number!)."
+        }
+      ],
+      "correctOption": "D",
+      "answerMarkdown": "- Default NSG rules (`65000`, `65001`, `65500`) **cannot be deleted**, and `AllowVnetInBound (65000)` permits intra-subnet east-west traffic.\n- Subnet NSGs **DO** evaluate intra-subnet traffic at each VM's vSwitch! Because lower priority numbers execute first (`100` beats `200`, which beats `65000`), adding **Priority `100` Allow `10.0.5.0/24 -> TCP 22`** + **Priority `200` Deny `10.2.1.0/24 -> 10.2.1.0/24 TCP 22`** blocks lateral SSH cleanly!"
+    },
+    {
+      "id": "az104-hard-38",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Azure Bastion Subnet Sizing, SKUs & Native CLI Over Peering",
+      "questionType": "dropdown",
+      "question": "Configure **Azure Bastion** in a Hub VNet so SREs can run local **`az network bastion ssh`** native CLI tunnels to private Spoke VMs (`no public IPs`) across VNet peering at the **minimum valid subnet size and SKU**.",
+      "dropdownConfig": {
+        "promptTemplate": "Required exact Subnet Name: [Target_A]\nMinimum valid Subnet CIDR Prefix: [Target_B]\nMinimum Azure Bastion SKU supporting native CLI tunneling (`az network bastion ssh`) AND Hub-Spoke VNet peering: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Dedicated Subnet Name",
+            "options": [
+              "AzureBastionSubnet",
+              "snet-bastion-hub",
+              "GatewaySubnet"
+            ],
+            "correct": "AzureBastionSubnet"
+          },
+          {
+            "id": "Target_B",
+            "label": "Minimum Subnet Prefix",
+            "options": [
+              "/27",
+              "/29",
+              "/26",
+              "/28"
+            ],
+            "correct": "/26"
+          },
+          {
+            "id": "Target_C",
+            "label": "Minimum Bastion SKU",
+            "options": [
+              "Developer",
+              "Basic",
+              "Standard"
+            ],
+            "correct": "Standard"
+          }
+        ]
+      },
+      "answerMarkdown": "**Exact AZ-104 Azure Bastion Specs:**\n- Dedicated subnet MUST be named **`AzureBastionSubnet`** with minimum size **`/26`** (`64` IPs — `/27` is rejected!).\n- **`Developer`** requires no dedicated subnet but does **NOT** support custom Hub-Spoke VNet peering or native CLI scaling.\n- **`Basic`** supports browser HTML5 RDP/SSH only — **NO native CLI (`az network bastion ssh`/`tunnel`)**!\n- **`Standard`** is the minimum SKU supporting native CLI tunnels, IP-based connections, shareable links, and scale units!"
+    },
+    {
+      "id": "az104-hard-39",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "VNet Peering Non-Transitivity, CIDR Overlap & Address Space Sync",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "You manage a Hub-Spoke topology: `VNet-Hub` (`10.0.0.0/16`) peers to `VNet-A` (`10.1.0.0/16`) and `VNet-B` (`10.2.0.0/16`). Now you try to: (1) ping `VNet-B` directly from `VNet-A` without a Hub NVA, (2) peer `VNet-A` with `VNet-D` (`10.1.5.0/24`), and (3) add address space `10.11.0.0/16` to `VNet-A`. Which **THREE** Azure VNet Peering rules govern these actions? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "You must permanently delete and recreate all VNet peerings before Azure allows adding a new CIDR block (`10.11.0.0/16`) to `VNet-A`."
+        },
+        {
+          "key": "B",
+          "text": "`VNet-A` (`10.1.0.0/16`) **CANNOT** peer with `VNet-D` (`10.1.5.0/24`) because peered VNets must have strictly **non-overlapping address spaces**."
+        },
+        {
+          "key": "C",
+          "text": "After adding `10.11.0.0/16` to `VNet-A`, the existing peering on **`VNet-Hub`** will NOT route to `10.11.0.0/16` until you explicitly **Sync the remote peering** (`az network vnet peering sync`) — no peering deletion is required!"
+        },
+        {
+          "key": "D",
+          "text": "Checking `AllowGatewayTransit` on `VNet-Hub` automatically enables transitive spoke-to-spoke routing between `VNet-A` and `VNet-B` without any NVA or UDR."
+        },
+        {
+          "key": "E",
+          "text": "VNet Peering is **NOT transitive** — `VNet-A` cannot reach `VNet-B` through `VNet-Hub` unless you route through a **Hub NVA / Azure Firewall** (with UDRs + `AllowForwardedTraffic: true`) OR create a direct peering `VNet-A <-> VNet-B`."
+        }
+      ],
+      "correctOptions": [
+        "B",
+        "C",
+        "E"
+      ],
+      "answerMarkdown": "- **Non-Transitive Peering:** Peered spokes (`VNet-A` <-> `VNet-Hub` <-> `VNet-B`) cannot route to each other unless you route through a **Hub NVA / Azure Firewall** with UDRs + `AllowForwardedTraffic: true` (note: `AllowGatewayTransit` shares Hub VPN/ER Gateways only, NOT spoke-to-spoke routing!).\n- **No Overlapping CIDRs:** Peered VNets must have strictly non-overlapping address spaces (`10.1.5.0/24` overlaps `10.1.0.0/16`).\n- **Address Space Resize Sync:** Modern Azure lets you expand peered VNet address spaces without deleting peerings, **BUT** remote peerings will not learn the new prefix until you explicitly **Sync the remote peering** (`az network vnet peering sync`)!"
+    },
+    {
+      "id": "az104-hard-40",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Route Selection Precedence (Longest Prefix Match) & NVA IP Forwarding",
+      "questionType": "single",
+      "question": "Subnet `snet-app` has BOTH of the following active routes in its Effective Route Table:\n- **UDR (User):** `10.50.0.0/16 -> VirtualAppliance (10.0.1.4)` (`nva-fw01`)\n- **BGP (VirtualNetworkGateway):** `10.50.10.0/24 -> VirtualNetworkGateway`\n\nTwo issues are observed: (1) traffic to `10.50.10.25` bypasses `nva-fw01` and goes straight to the VPN Gateway, AND (2) traffic to `10.50.20.25` reaches `nva-fw01` (`10.0.1.4`) yet is **silently dropped before reaching its destination** despite `nva-fw01` having valid iptables allow rules. What explains BOTH?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure System routes override UDRs for all `10.0.0.0/8` prefixes, and `nva-fw01` requires `Accelerated Networking` to forward packets."
+        },
+        {
+          "key": "B",
+          "text": "**Longest Prefix Match ALWAYS evaluates first** — so `/24` (`10.50.10.0/24`, BGP) beats `/16` (`10.50.0.0/16`, UDR)! UDR only beats BGP on an **exact identical prefix**. Meanwhile, `nva-fw01` drops forwarded packets for `10.50.20.25` because **IP Forwarding is disabled on its Azure NIC (`--ip-forwarding true`) and/or inside the guest OS kernel (`net.ipv4.ip_forward = 1`)**."
+        },
+        {
+          "key": "C",
+          "text": "BGP routes always beat User-Defined Routes (UDRs) regardless of prefix length, and `nva-fw01` needs a Public IP attached to forward private RFC1918 packets."
+        },
+        {
+          "key": "D",
+          "text": "UDRs cannot target a private IP (`10.0.1.4`); the Next Hop Type `VirtualAppliance` requires a Public IP address."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "**Two Golden AZ-104 Routing Laws:**\n1. **Longest Prefix Match (`LPM`) ALWAYS comes FIRST!** Only when two routes share the **exact same prefix** does tie-breaking apply: **`UDR > BGP > System`**! Here `/24` beats `/16`, so `10.50.10.25` goes to BGP!\n2. **NVA Forwarding:** By default, Azure NICs drop any packet whose destination IP does not match the NIC's own IP — an NVA MUST enable **IP Forwarding on the Azure NIC (`--ip-forwarding true`) AND inside the guest OS**!"
+    },
+    {
+      "id": "az104-hard-41",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Hybrid Private Endpoint DNS Resolution (`Azure DNS Private Resolver`)",
+      "questionType": "reorder",
+      "question": "An Azure SQL Database (`sqldb01.database.windows.net`) has `publicNetworkAccess = Disabled` and a Private Endpoint (`10.10.2.15`) in Spoke `vnet-db` peered to `vnet-hub`. Currently, on-premises clients over ExpressRoute resolve `sqldb01.database.windows.net` to a **public IP** (`20.x.x.x`) and fail with `403`. Order the **4 exact steps** to resolve `10.10.2.15` cleanly from both Azure VNets and on-premises without managing custom VM DNS forwarders.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s1",
+            "text": "Create Private DNS Zone **`privatelink.database.windows.net`** and attach a **Private DNS Zone Group** to the Private Endpoint so the A record (`sqldb01 -> 10.10.2.15`) registers automatically."
+          },
+          {
+            "id": "s3",
+            "text": "Deploy an **Azure DNS Private Resolver** in **`vnet-hub`** with an **Inbound Endpoint** in a dedicated delegated subnet (minimum `/28`, e.g., `10.0.50.4`)."
+          },
+          {
+            "id": "s2",
+            "text": "Create Virtual Network Links connecting **`privatelink.database.windows.net`** to **`vnet-hub`** (and Spoke VNets) so Azure DNS (`168.63.129.16`) resolves the private IP inside Azure."
+          },
+          {
+            "id": "d1",
+            "text": "Point on-premises DNS servers directly to **`168.63.129.16`** as a conditional forwarder over ExpressRoute."
+          },
+          {
+            "id": "s4",
+            "text": "Configure a **Conditional Forwarder** on the on-premises DNS servers forwarding **`database.windows.net`** (or `privatelink.database.windows.net`) to the DNS Private Resolver Inbound Endpoint IP (`10.0.50.4`)."
+          },
+          {
+            "id": "d2",
+            "text": "Publish an A record `sqldb01.database.windows.net -> 10.10.2.15` on your public internet DNS registrar."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "**Classic Hybrid Private Endpoint DNS Architecture:**\n- `168.63.129.16` (`d1`) is a non-routable Azure virtual wire IP reachable **ONLY from inside Azure VNets**, never directly from on-premises!\n- Deploying an **Azure DNS Private Resolver Inbound Endpoint** inside `vnet-hub` (`s3`) linked to **`privatelink.database.windows.net`** (`s1` + `s2`) gives on-premises Conditional Forwarders (`s4`) a routable RFC1918 DNS IP with zero IaaS DNS VMs to patch!"
+    },
+    {
+      "id": "az104-hard-42",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Standard Load Balancer Secure-by-Default NSG & SKU Traps",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "You deploy an external **Standard Load Balancer** in front of 3 web VMs (`TCP 80`). During rollout, two failures occur: (1) adding `vm-web03` (which carries an existing instance-level **Basic** Public IP) fails validation, and (2) after fixing `vm-web03`, all 3 VMs show `Health Probe Status = 0% (Down)` even though `curl http://localhost:80` returns `200 OK` on every VM and their Subnet NSG contains ONLY a custom `Priority 4000 Deny Any Any` inbound rule. Which **TWO** Standard Load Balancer rules explain these failures? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Standard Load Balancer is **secure by default (closed inbound)** and requires explicit NSG Allow rules: Priority `4000 Deny Any` overrode default `AllowAzureLoadBalancerInBound (65001)`! You must explicitly allow **`AzureLoadBalancer`** Service Tag (health probes from `168.63.129.16`) AND client traffic on `TCP 80` above Priority `4000`."
+        },
+        {
+          "key": "B",
+          "text": "Standard Load Balancer requires all backend VMs to belong to the exact same **Availability Set** and cannot load balance standalone VMs in the same VNet."
+        },
+        {
+          "key": "C",
+          "text": "A **Standard Load Balancer** requires ALL associated Public IPs (both the Load Balancer frontend AND any instance-level Public IPs on backend VMs) to use the **Standard SKU** — mixing Basic and Standard Public IP SKUs fails validation!"
+        },
+        {
+          "key": "D",
+          "text": "Standard Load Balancer health probes ignore NSGs completely, so Priority `4000 Deny Any` only affects SSH."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "C"
+      ],
+      "answerMarkdown": "- **Strict SKU Parity:** A **Standard Load Balancer** requires ALL associated Public IPs (LB frontend AND backend VM instance-level PIPs) to use the **Standard SKU** — mixing Basic and Standard fails validation.\n- **Secure-by-Default NSG Trap:** Placing a custom `Priority 4000 Deny Any` rule overrides Azure's default `AllowAzureLoadBalancerInBound (65001)`, blocking `168.63.129.16` health probes! Always allow the **`AzureLoadBalancer`** Service Tag and client traffic explicitly above custom Deny rules. *(Also note: Standard LB spans any VM/VMSS in the VNet — it does NOT restrict backends to one Availability Set!)*"
+    },
+    {
+      "id": "az104-hard-43",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Azure DNS Alias Records, Private Auto-Registration Limits & Delegation",
+      "questionType": "dropdown",
+      "question": "Configure Azure Public DNS (`contoso.com`) and Azure Private DNS (`corp.internal`) adhering to exact RFC and Azure platform constraints.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Point the **zone apex (`contoso.com`)** to an Azure Traffic Manager profile or dynamic Public IP without violating DNS RFC rules banning CNAME at apex: [Target_A]\n2. Maximum number of **Private DNS Zones with Auto-Registration enabled** that can be linked to ONE single VNet (`vnet-prod`): [Target_B]\n3. Exact DNS record type you must create in the parent `contoso.com` registrar/zone to delegate child zone `api.contoso.com` to Azure Public DNS: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Zone Apex Mapping",
+            "options": [
+              "Create an A/AAAA Alias record set pointing directly to the Azure resource",
+              "Create a standard CNAME record at @ pointing to the Traffic Manager FQDN",
+              "Create a PTR record at the zone apex"
+            ],
+            "correct": "Create an A/AAAA Alias record set pointing directly to the Azure resource"
+          },
+          {
+            "id": "Target_B",
+            "label": "Auto-Registration Zone Limit per VNet",
+            "options": [
+              "10 Private DNS Zones with auto-registration per VNet",
+              "1 Private DNS Zone with auto-registration per VNet (while up to 1,000 resolution-only zones can be linked)",
+              "Unlimited auto-registration zones per VNet"
+            ],
+            "correct": "1 Private DNS Zone with auto-registration per VNet (while up to 1,000 resolution-only zones can be linked)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Subdomain Delegation Record",
+            "options": [
+              "SOA (Start of Authority) record pointing to ns1-01.azure-dns.com only",
+              "MX record pointing to Azure DNS",
+              "NS (Name Server) records pointing to all four Azure DNS name servers"
+            ],
+            "correct": "NS (Name Server) records pointing to all four Azure DNS name servers"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Alias records (`A`/`AAAA`)** solve the classic DNS apex limitation (RFC forbids `CNAME` at `@` apex!) and auto-update if the Azure resource's IP changes.\n2. **Hard AZ-104 Limit:** A VNet can link to **at most 1 Private DNS Zone with Auto-Registration enabled** (though up to 1,000 resolution-only links are allowed).\n3. Delegating a domain or child zone requires creating **`NS` records** listing all four Azure DNS name servers in the parent zone!"
+    },
+    {
+      "id": "az104-hard-44",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Application Gateway v2 `502 Bad Gateway` Toward App Service",
+      "questionType": "single",
+      "question": "**Azure Application Gateway v2** terminates TLS for `https://shop.contoso.com` and forwards traffic to an **Azure App Service** backend pool (`contoso-shop-prod.azurewebsites.net`, which does NOT have `shop.contoso.com` bound as a custom domain). Users immediately receive **`502 Bad Gateway`**, and Backend Health reports `HTTP status code 404`, even though `https://contoso-shop-prod.azurewebsites.net/health` returns `200 OK` directly! What is the exact fix?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Enable **`Pick host name from backend target`** (`Override with new host name` -> `Pick host name from backend address`) on **BOTH the Backend Settings AND the Custom Health Probe** so Application Gateway rewrites the `Host` header to `contoso-shop-prod.azurewebsites.net`."
+        },
+        {
+          "key": "B",
+          "text": "Replace the App Service FQDN in the Backend Pool with the App Service's raw Public IP address."
+        },
+        {
+          "key": "C",
+          "text": "Downgrade Application Gateway from `v2` to `v1` because `v2` strips the `Host` header."
+        },
+        {
+          "key": "D",
+          "text": "Disable TLS on the Application Gateway Listener because App Service cannot accept HTTPS traffic from Application Gateway."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Classic App Gateway + App Service `502` Outage:** Azure App Service is a multi-tenant PaaS that relies on the HTTP **`Host` header** to route incoming requests to your app. By default, Application Gateway forwards `Host: shop.contoso.com`, which App Service doesn't recognize (`404` -> Probe Unhealthy -> `502 Bad Gateway`!). Checking **`Pick host name from backend target`** on **BOTH Backend Settings and the Custom Health Probe** rewrites `Host: contoso-shop-prod.azurewebsites.net` and turns health green immediately!"
+    },
+    {
+      "id": "az104-hard-45",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Azure Network Watcher End-to-End Troubleshooting Workflow",
+      "questionType": "reorder",
+      "question": "VM `vm-app01` (`10.10.1.5`) cannot connect to SQL VM `vm-sql01` (`10.20.2.10:1433`) across peered Hub-Spoke VNets with a Hub NVA (`10.0.1.4`). Order the **4 Azure Network Watcher diagnostics** from fastest control-plane verification to deep guest-OS packet inspection.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s3",
+            "text": "Run **Connection Troubleshoot** (`vm-app01 -> 10.20.2.10:1433`) to execute a live hop-by-hop TCP probe testing intermediate NVA/firewall drops and latency."
+          },
+          {
+            "id": "s4",
+            "text": "If Azure NSGs and routes pass yet TCP connections reset inside the guest OS, launch a **Network Watcher Packet Capture** (via the Network Watcher Agent VM extension) saved to Storage to inspect TCP `RST` / OS firewall frames."
+          },
+          {
+            "id": "d1",
+            "text": "Delete the `NetworkWatcherRG` resource group first to reset all cached NSG rules."
+          },
+          {
+            "id": "d2",
+            "text": "Configure **NSG Flow Logs** first and wait 30 minutes solely to discover the next-hop IP address of a UDR."
+          },
+          {
+            "id": "s2",
+            "text": "Run **Next Hop** from `vm-app01` targeting `10.20.2.10` to verify the Effective Route Table points to `VirtualAppliance (10.0.1.4)` rather than `None` or `Internet`."
+          },
+          {
+            "id": "s1",
+            "text": "Run **IP Flow Verify** on `vm-app01` (Outbound `TCP 1433 -> 10.20.2.10`) and `vm-sql01` (Inbound) to instantly check whether any Subnet/NIC NSG rule is denying the flow."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "1. **IP Flow Verify (`s1`):** Instant NSG rule check (names the exact blocking NSG & rule!).\n2. **Next Hop (`s2`):** Instant UDR / BGP / System route check (`VirtualAppliance`, `VirtualNetworkGateway`, `None`, `Internet`).\n3. **Connection Troubleshoot (`s3`):** Live end-to-end TCP/ICMP probe across hops.\n4. **Packet Capture (`s4`):** Deep `.cap` inspection via VM extension when Azure fabric passes packets but guest OS firewall / app resets them!"
+    },
+    {
+      "id": "az104-hard-46",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Azure Monitor Alert Types (Activity Log vs Metric vs Log Search)",
+      "questionType": "dropdown",
+      "question": "Select the optimal, lowest-cost **Azure Monitor Alert type** for each operational monitoring requirement.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Notify security within 1 minute whenever ANY user deletes a Network Security Group or removes a Resource Lock across the subscription — at ZERO Log Analytics ingestion cost: [Target_A]\n2. Detect anomalous VM `Percentage CPU` spikes adapting automatically to weekday business peaks vs quiet Sunday nights without manual static thresholds: [Target_B]\n3. Trigger an alert when Windows Security Event ID `4625` (failed logon) exceeds `15` occurrences per server within 5 minutes across 40 VMs: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Control-Plane Deletion Alert",
+            "options": [
+              "Activity Log Alert (Administrative category — free control-plane alerting)",
+              "Metric Alert with Dynamic Thresholds",
+              "Log Search Alert querying Perf table"
+            ],
+            "correct": "Activity Log Alert (Administrative category — free control-plane alerting)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Adaptive CPU Anomaly Alert",
+            "options": [
+              "Static Metric Alert hardcoded to > 80%",
+              "Metric Alert using Dynamic Thresholds",
+              "Activity Log Alert (Resource Health category)"
+            ],
+            "correct": "Metric Alert using Dynamic Thresholds"
+          },
+          {
+            "id": "Target_C",
+            "label": "Guest OS Event ID 4625 Alert",
+            "options": [
+              "Azure Service Health Alert",
+              "Platform Metric Alert (host CPU/Network counters)",
+              "Log Search Alert (KQL query against SecurityEvent collected via AMA + DCR)"
+            ],
+            "correct": "Log Search Alert (KQL query against SecurityEvent collected via AMA + DCR)"
+          }
+        ]
+      },
+      "answerMarkdown": "1. **Activity Log Alerts** are **free** and monitor ARM control-plane writes/deletes (`NSG delete`, `Lock delete`, `Policy changes`).\n2. **Metric Alerts with Dynamic Thresholds** apply machine learning to historical seasonal patterns (weekday vs weekend) with zero manual static tuning.\n3. **Log Search Alerts (KQL)** query guest OS logs like Windows `SecurityEvent` (`EventID == 4625`) ingested via **AMA + DCR**!"
+    },
+    {
+      "id": "az104-hard-47",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "KQL Log Search Alert `summarize` `Table rows` Suppression Trap",
+      "questionType": "single",
+      "question": "An SRE configured an Azure Monitor **Log Search Alert** using the following KQL query (`Evaluation period = 5m`, `Frequency = 5m`, `Measure = Table rows`, `Operator = Greater than`, `Threshold = 50`):\n\n```kql\nAppRequests\n| where ResultCode >= 500\n| summarize ErrorCount = count() by bin(TimeGenerated, 5m)\n```\n\nDuring a major outage generating **420 HTTP 500 errors in 5 minutes**, the alert **NEVER FIRES**! What is the exact cause and fix?",
+      "options": [
+        {
+          "key": "A",
+          "text": "KQL Log Search Alerts cannot filter integer columns using `>= 500`; you must convert `ResultCode` to a string with `tostring()`."
+        },
+        {
+          "key": "B",
+          "text": "Setting `Evaluation period = 5m` and `Frequency = 5m` creates a circular loop that suppresses alerts unless `Frequency = 15m`."
+        },
+        {
+          "key": "C",
+          "text": "`summarize ErrorCount = count() by bin(TimeGenerated, 5m)` collapses all 420 failure events into **1 single summary row** — so evaluating **`Measure = Table rows > 50`** compares `1 > 50` (`False`)! Change **Measure** from `Table rows` to **`ErrorCount`** (`Aggregation = Maximum` or `Total`), OR remove the `summarize` operator."
+        },
+        {
+          "key": "D",
+          "text": "`AppRequests` requires switching to an Activity Log Alert because Log Search Alerts cannot query Application Insights tables."
+        }
+      ],
+      "correctOption": "C",
+      "answerMarkdown": "**Top Real-World Azure Monitor KQL Bug:** Whenever a KQL query ends with `summarize ErrorCount = count() by bin(..., 5m)`, it outputs **1 row** containing column `ErrorCount = 420`. Leaving `Measure = Table rows` counts rows (`1 < 50`) and **silently swallows every outage**! Select **`Measure = ErrorCount`** (`Maximum`/`Total`) instead!"
+    },
+    {
+      "id": "az104-hard-48",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Activity Log 90-Day Retention & Log Analytics Interactive vs Archive Tiers",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Compliance mandates TWO long-term log retention goals: (1) preserve **Azure Subscription Activity Logs for 3 years** (audit proof of all RBAC and resource changes), and (2) keep VM `Syslog` searchable interactively for **90 days** while retaining cold audit copies for **5 years** inside Log Analytics at the lowest possible cost. Which **TWO** configurations satisfy both mandates? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Keep **Interactive retention = `5 years`** on `Syslog` because Log Analytics does not support an Archive tier past 730 days."
+        },
+        {
+          "key": "B",
+          "text": "Native Azure Activity Log retention is fixed at **90 days** and cannot be extended in-place — create a **Subscription Diagnostic Setting** exporting Activity Logs to a **Log Analytics Workspace** or **Azure Storage Account** for 3-year retention."
+        },
+        {
+          "key": "C",
+          "text": "On the Log Analytics Workspace `Syslog` table, configure **Interactive retention = `90 days`** and **Total retention (Archive tier) = `5 years` (`1,825 days`)**, retrieving cold records later via **Search Jobs** or **Table Restore**."
+        },
+        {
+          "key": "D",
+          "text": "Extend native Azure Activity Log retention directly to `1,095 days` in the Activity Log blade without creating a Diagnostic Setting."
+        }
+      ],
+      "correctOptions": [
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "- **Activity Log Export:** Native Subscription **Activity Log** retention is fixed at **90 days** and cannot be extended in-place — attach a **Subscription Diagnostic Setting** routing Activity Logs to a Log Analytics Workspace or Storage Account for 3-year compliance.\n- **Interactive vs Archive Retention:** Log Analytics separates hot **Interactive retention** (90 days) from low-cost **Archive / Total retention** (up to 12 years total), retrieving archived logs on demand via **Search Jobs** or **Table Restore**!"
+    },
+    {
+      "id": "az104-hard-49",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Azure VM Backup Instant Restore, Cross-Region Restore & Vault Redundancy Lock",
+      "questionType": "dropdown",
+      "question": "Design an **Azure VM Backup** strategy in Recovery Services Vault `rsv-prod` (`eastus`) requiring fast `<15m` local recovery for 5 days, on-demand restore drills into `westus` even while `eastus` is healthy, and strict governance over vault redundancy.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Retain fast local VM disk snapshots in the VM's Resource Group for 5 days before vault-only recovery: [Target_A]\n2. Enable restoring backed-up VMs into paired region `westus` anytime for DR drills (even when `eastus` is online): [Target_B]\n3. Can you change `rsv-prod`'s Storage Redundancy from `GRS` to `LRS` AFTER protecting your first VM? [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Fast Local Snapshot Retention",
+            "options": [
+              "Set Instant Restore snapshot retention to 5 days (Standard policy max = 5 days; Enhanced policy up to 30 days)",
+              "Set Vault Soft Delete to 5 days",
+              "Disable Instant Restore so snapshots restore directly from Archive tier"
+            ],
+            "correct": "Set Instant Restore snapshot retention to 5 days (Standard policy max = 5 days; Enhanced policy up to 30 days)"
+          },
+          {
+            "id": "Target_B",
+            "label": "On-Demand Paired Region Restore",
+            "options": [
+              "Set Vault Storage Redundancy to ZRS and enable Cross-Region Restore",
+              "Set Vault Storage Redundancy to GRS and enable Cross-Region Restore (CRR) — warning: enabling CRR is IRREVERSIBLE!",
+              "Set Vault Storage Redundancy to GRS without CRR because GRS allows on-demand westus restores anytime"
+            ],
+            "correct": "Set Vault Storage Redundancy to GRS and enable Cross-Region Restore (CRR) — warning: enabling CRR is IRREVERSIBLE!"
+          },
+          {
+            "id": "Target_C",
+            "label": "Post-Registration Redundancy Change",
+            "options": [
+              "Yes — you can toggle GRS <-> LRS freely at any time without removing backup items",
+              "Yes — only via PowerShell Set-AzRecoveryServicesBackupProperty -Force",
+              "No — Storage Redundancy is LOCKED once any backup item is registered in the vault (must stop & delete/purge all items or build a new vault)"
+            ],
+            "correct": "No — Storage Redundancy is LOCKED once any backup item is registered in the vault (must stop & delete/purge all items or build a new vault)"
+          }
+        ]
+      },
+      "answerMarkdown": "**Three Must-Know AZ-104 Backup Vault Gotchas:**\n1. **Instant Restore** holds local snapshots (`Standard` policy: `1–5 days`; `Enhanced` policy: up to `30 days`).\n2. **Cross-Region Restore (`CRR`)** requires **`GRS`**, lets you restore into the paired region **anytime** (not just during a Microsoft-declared outage!), and **CANNOT be turned off once enabled**!\n3. **Vault Redundancy Lock:** Configure `LRS`/`ZRS`/`GRS` **BEFORE** registering the first protected item — afterward it is locked!"
+    },
+    {
+      "id": "az104-hard-50",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Azure Site Recovery (ASR) Failover, Commit & Reprotect Sequence",
+      "questionType": "reorder",
+      "question": "Order the **4 exact Azure Site Recovery (ASR) lifecycle steps** to validate, fail over a 3-tier Recovery Plan from `eastus` to `westus`, lock in the failover, and prepare for future **Failback** to `eastus`.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "s2",
+            "text": "Trigger **Failover** on the Recovery Plan (`eastus -> westus`), choosing the target recovery point and shutting down source VMs if reachable."
+          },
+          {
+            "id": "s3",
+            "text": "Verify failed-over production workloads in `westus`, then click **Commit** to finalize the chosen recovery point (after Commit, you can no longer change recovery points!)."
+          },
+          {
+            "id": "s4",
+            "text": "Run **Reprotect** on the failed-over VMs so ASR establishes reverse continuous replication (`westus -> eastus`), making subsequent **Failback** possible."
+          },
+          {
+            "id": "d2",
+            "text": "Run **Test Failover** directly inside the live production VNet in `westus` and leave test VMs running permanently."
+          },
+          {
+            "id": "s1",
+            "text": "Run a **Test Failover** into an isolated non-production test VNet in `westus` to verify Recovery Plan boot sequencing and application health, then run **Cleanup test failover**."
+          },
+          {
+            "id": "d1",
+            "text": "Click **Failback** immediately after **Commit** WITHOUT running **Reprotect** first."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "**Exact ASR Failover State Machine:** `Test Failover (+ Cleanup)` -> `Failover` -> `Commit` (finalizes recovery point) -> **`Reprotect`** (starts reverse replication `westus -> eastus` — **Failback is impossible until Reprotect finishes!**)."
+    },
+    {
+      "id": "az104-hard-51",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Azure VM Backup Consistency Levels & ADE File Recovery Limitation",
+      "questionType": "single",
+      "question": "During a DR audit, two Azure VM Backup surprises appear: (1) a Linux PostgreSQL VM produces only **File-system consistent** recovery points instead of **Application-consistent** points, and (2) on a Windows VM encrypted with **Azure Disk Encryption (`ADE` / BitLocker)**, the **File Recovery** (`Download Executable`) button fails to mount recovery point volumes. What accurately explains BOTH?",
+      "options": [
+        {
+          "key": "A",
+          "text": "File-system consistent snapshots mean the VM crashed during backup and data is corrupt."
+        },
+        {
+          "key": "B",
+          "text": "On **Linux**, Azure VM Backup defaults to **File-system consistent** unless you deploy custom **Pre-script and Post-script** hooks (`/etc/azure/vmsnap.conf`) to quiesce/freeze PostgreSQL buffers; AND **Item-Level File Recovery is NOT supported for VMs encrypted with Azure Disk Encryption (ADE)** — you must restore the full VM or Managed Disks instead!"
+        },
+        {
+          "key": "C",
+          "text": "Azure VM Backup cannot back up ADE-encrypted VMs at all — you must disable BitLocker before creating any recovery point."
+        },
+        {
+          "key": "D",
+          "text": "Linux VMs automatically use Windows Volume Shadow Copy Service (VSS) for PostgreSQL, and ADE-encrypted VMs support File Recovery only from `Instant Restore` snapshots."
+        }
+      ],
+      "correctOption": "B",
+      "answerMarkdown": "**Classic AZ-104 Backup Consistency & Encryption Nuances:**\n- **Linux Pre/Post Scripts:** Windows uses native **VSS** for Application-consistent snapshots, whereas **Linux** defaults to **File-system consistent** unless you configure custom **Pre/Post scripts** (`/etc/azure/vmsnap.conf`) to quiesce databases like PostgreSQL!\n- **ADE File Recovery Restriction:** VMs encrypted with **Azure Disk Encryption (`ADE`)** CAN be backed up and restored as full VMs/disks, **BUT Item-Level File Recovery (`Download Executable`) is strictly UNSUPPORTED on ADE-encrypted VMs**!"
+    },
+    {
+      "id": "az104-hard-52",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Azure Monitor Agent (AMA), DCR Transformations & Multi-Homing",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "You are migrating 120 Azure and Arc-enabled VMs to **Azure Monitor Agent (AMA)**. Leadership mandates two goals: (1) drop noisy `Info`-level `Syslog` records **BEFORE** they are billed/ingested into Log Analytics to slash ingestion spend by 60%, and (2) route Windows `SecurityEvent` logs to `law-sec` while routing `Perf` counters to `law-ops` from the **exact same VM**. Which **TWO** AMA + Data Collection Rule (DCR) features deliver both? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Configure an **Ingestion-Time Transformation (`transformKql`)** directly inside the **Data Collection Rule (DCR)** (e.g., `source | where SeverityLevel != \"info\"`) so noisy rows are dropped BEFORE Log Analytics ingestion billing."
+        },
+        {
+          "key": "B",
+          "text": "Install the legacy **Log Analytics Agent (MMA)** alongside AMA because AMA cannot send data to more than one Log Analytics Workspace."
+        },
+        {
+          "key": "C",
+          "text": "Filter `SeverityLevel != \"info\"` inside your KQL Workbook queries after ingestion to eliminate Log Analytics ingestion charges."
+        },
+        {
+          "key": "D",
+          "text": "Associate **multiple Data Collection Rules (`dcr-sec -> law-sec` and `dcr-ops -> law-ops`)** to the same VM — **AMA** natively supports granular multi-homing per data stream via DCR associations without Workspace Keys."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "D"
+      ],
+      "answerMarkdown": "- **Ingestion-Time Filtering:** **DCR Ingestion-Time Transformations (`transformKql`)** drop noisy `Info` rows *before* Log Analytics storage and billing (filtering inside KQL Workbooks post-ingestion saves `$0`!).\n- **AMA Multi-Homing:** **Azure Monitor Agent (AMA)** natively associates **multiple DCRs** per VM (`dcr-sec -> law-sec` and `dcr-ops -> law-ops`) using Managed Identity with zero legacy MMA Workspace Keys!"
+    },
+    {
+      "id": "az104-hard-53",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Stateful Auto-Resolve Alerts & Service Health vs Resource Health",
+      "questionType": "single",
+      "question": "Operations raises two Azure Monitor complaints: (1) a `CPU > 90%` Metric Alert pages on-call engineers **repeatedly every 5 minutes** while an incident is still open instead of paging once and sending a clear notification when CPU recovers; (2) no alert fired during a regional Microsoft Azure **planned maintenance & networking advisory** impacting `eastus2`. Which exact pair of configurations resolves BOTH?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Enable **`Automatically resolve alerts` (`Stateful`)** on the Metric Alert rule (fires once on breach and auto-resolves once healthy, unlike `Stateless` firing every evaluation window!), AND create an **Azure Service Health Alert** (Activity Log Alert targeting `Service Health` events: Service Issues, Planned Maintenance, and Health Advisories)."
+        },
+        {
+          "key": "B",
+          "text": "Uncheck `Automatically resolve alerts` (`Stateless`) so it only fires once, and rely solely on **Azure Advisor** for real-time regional outage alerts."
+        },
+        {
+          "key": "C",
+          "text": "Create a **Resource Health** alert only — Resource Health warns of upcoming regional planned maintenance advisories across all Azure services weeks in advance."
+        },
+        {
+          "key": "D",
+          "text": "Change the Metric Alert evaluation frequency from `5 minutes` to `24 hours` and enable Azure Network Watcher Connection Monitor."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Two Sharp AZ-104 Alerting Distinctions:**\n1. **Stateful (`Automatically resolve alerts = Checked`)** fires **once** when entering `Fired` and once when returning to `Resolved`; **Stateless (`Unchecked`)** fires repeatedly on every evaluation cycle while the condition holds!\n2. **Azure Service Health** alerts on subscription-relevant **Service Issues (regional outages)**, **Planned Maintenance**, and **Health Advisories** — whereas **Resource Health** reports the current/past health of individual resources (like a single VM reboot), and **Azure Advisor** provides optimization recommendations, not real-time outage alerting!"
+    }
+  ]
+}

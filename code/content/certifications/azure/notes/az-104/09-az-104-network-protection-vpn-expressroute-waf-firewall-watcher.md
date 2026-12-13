@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104 / AZ-500: Protect Network Infrastructure in Azure (Part 2)** — *Securing hybrid VPN & ExpressRoute connectivity, PaaS Firewalls & Private Link, Azure Firewall Manager & Secured Virtual Hubs, Azure DDoS Protection & WAF, and Azure Network Watcher diagnostics + Flow Logs.*
 
-![Azure Defense-in-Depth Network Protection and Monitoring](../../../../../assets/certifications/azure/13-az104-network-defense-waf-firewall-watcher.jpg)
+![Azure Defense-in-Depth Network Protection and Monitoring](../../../../../../assets/certifications/azure/13-az104-network-defense-waf-firewall-watcher.jpg)
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Configure Azure App Service* (Continuous/manual deployment, Deployment Slots & Swapped vs. Sticky settings, Authentication/EasyAuth, Custom Domains & Managed TLS, Backup/Restore limits & storage firewall rules, Application Insights).
 
-![Azure App Service: Deployment Slots, Security, Domains and Backups](../../../../../assets/certifications/azure/10-az104-app-service-slots-security-backup.jpg)
+![Azure App Service: Deployment Slots, Security, Domains and Backups](../../../../../../assets/certifications/azure/10-az104-app-service-slots-security-backup.jpg)
 
 ---
 

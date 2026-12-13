@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Domain 3: Deploy and manage Azure compute resources (20–25%)* — *Bicep & ARM Export/What-If, Moving VMs, VM Extensions & Custom Script Extension, Disk Encryption (`SSE`, `Encryption at Host`, `ADE`), Azure Container Registry (`ACR`) & Azure Container Apps (`ACA`) Configuration.*
 
-![AZ-104 Compute Automation and Containers: Bicep, Extensions, ACR and ACA](../../../../../assets/certifications/azure/16-az104-bicep-acr-aca-architecture.jpg)
+![AZ-104 Compute Automation and Containers: Bicep, Extensions, ACR and ACA](../../../../../../assets/certifications/azure/16-az104-bicep-acr-aca-architecture.jpg)
 
 ---
 

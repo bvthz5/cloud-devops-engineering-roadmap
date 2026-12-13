@@ -15,7 +15,7 @@
 
 **Microsoft Azure** is Microsoft's cloud platform. Whether you need a simple website, full virtual machines, remote file storage, managed databases, or AI/IoT services, Azure delivers them on demand.
 
-![Microsoft Azure — Your Cloud Platform](../../../../../assets/certifications/azure/01-azure-cloud-platform.png)
+![Microsoft Azure — Your Cloud Platform](../../../../../../assets/certifications/azure/01-azure-cloud-platform.png)
 
 ### Real-Life Example: Why Use Cloud Instead of Buying Servers?
 Imagine an online store expecting a huge shopping festival next month:
@@ -28,7 +28,7 @@ Imagine an online store expecting a huge shopping festival next month:
 
 **In simple words:** In your own datacenter, **you** do everything (buildings, electricity, servers, OS updates, apps, passwords). In the cloud, **you and Microsoft split the work** depending on which service type (`IaaS`, `PaaS`, or `SaaS`) you choose.
 
-![Shared Responsibility Model across On-Premises, IaaS, PaaS, and SaaS](../../../../../assets/certifications/azure/02-shared-responsibility-model.png)
+![Shared Responsibility Model across On-Premises, IaaS, PaaS, and SaaS](../../../../../../assets/certifications/azure/02-shared-responsibility-model.png)
 
 ### Easy Rule to Remember
 
@@ -44,7 +44,7 @@ Imagine an online store expecting a huge shopping festival next month:
 
 ## 3. Cloud Deployment Models (Where Resources Live)
 
-![Cloud Deployment Models: Private, Public, Hybrid, Multicloud](../../../../../assets/certifications/azure/03-cloud-deployment-models.png)
+![Cloud Deployment Models: Private, Public, Hybrid, Multicloud](../../../../../../assets/certifications/azure/03-cloud-deployment-models.png)
 
 | Model | Simple Meaning | Best Use Case | Key Trade-off |
 |---|---|---|---|

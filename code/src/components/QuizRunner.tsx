@@ -22,10 +22,10 @@ import type { QAItem } from '../types';
 import { MarkdownContent } from './MarkdownContent';
 import { ExamQuestionBody, CaseStudyPane } from './ExamQuestionBody';
 import {
-  AZ900_DOMAINS,
-  AZ900_DURATION_SECONDS,
   buildExamSlate,
   detectDifficultyCapabilities,
+  detectExamTracks,
+  getExamTrackConfig,
   getOrInitAttemptState,
   gradeExamItem,
   startNextAttemptState,
@@ -81,7 +81,20 @@ export function QuizRunner({
   onResetQuiz,
   onClose,
 }: QuizRunnerProps) {
-  const capabilities = useMemo(() => detectDifficultyCapabilities(mcqs), [mcqs]);
+  const examTracks = useMemo(() => detectExamTracks(mcqs), [mcqs]);
+  const hasMultipleTracks = examTracks.length > 1;
+  const defaultTrackId = examTracks[0]?.trackId || null;
+
+  const [selectedTrack, setSelectedTrack] = useState<string | null>(() => defaultTrackId);
+  const activeTrack =
+    selectedTrack && examTracks.some((t) => t.trackId === selectedTrack)
+      ? selectedTrack
+      : defaultTrackId;
+  const activeTrackConfig = useMemo(() => getExamTrackConfig(activeTrack), [activeTrack]);
+  const capabilities = useMemo(
+    () => detectDifficultyCapabilities(mcqs, activeTrack),
+    [mcqs, activeTrack]
+  );
 
   const [difficulty, setDifficulty] = useState<ExamDifficultyChoice>(() =>
     capabilities.hasLevels ? 'hard' : 'all'
@@ -96,25 +109,43 @@ export function QuizRunner({
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const [attemptState, setAttemptState] = useState<ExamAttemptState>(() =>
-    getOrInitAttemptState(moduleId, capabilities.hasLevels ? 'hard' : 'all')
+    getOrInitAttemptState(moduleId, capabilities.hasLevels ? 'hard' : 'all', activeTrack)
   );
 
   useEffect(() => {
-    const defaultDiff: ExamDifficultyChoice = capabilities.hasLevels ? 'hard' : 'all';
+    const initialTrack = examTracks[0]?.trackId || null;
+    const initCaps = detectDifficultyCapabilities(mcqs, initialTrack);
+    const defaultDiff: ExamDifficultyChoice = initCaps.hasLevels ? 'hard' : 'all';
+    setSelectedTrack(initialTrack);
     setDifficulty(defaultDiff);
-    setPhase(capabilities.hasLevels ? 'welcome' : 'active');
-    setAttemptState(getOrInitAttemptState(moduleId, defaultDiff));
+    setPhase(initCaps.hasLevels ? 'welcome' : 'active');
+    setAttemptState(getOrInitAttemptState(moduleId, defaultDiff, initialTrack));
     setCurrentIdx(0);
     setSubmitted(false);
     setRevealCurrent(false);
     setElapsedSec(0);
-  }, [moduleId, mcqs.length, capabilities.hasLevels]);
+  }, [moduleId, mcqs.length]);
+
+  const handleSelectTrack = (nextTrack: string) => {
+    if (nextTrack === activeTrack) return;
+    onResetQuiz();
+    const nextCaps = detectDifficultyCapabilities(mcqs, nextTrack);
+    const nextDiff: ExamDifficultyChoice = nextCaps.hasLevels ? (difficulty === 'all' ? 'hard' : difficulty) : 'all';
+    setSelectedTrack(nextTrack);
+    setDifficulty(nextDiff);
+    setPhase(nextCaps.hasLevels ? 'welcome' : 'active');
+    setAttemptState(getOrInitAttemptState(moduleId, nextDiff, nextTrack));
+    setCurrentIdx(0);
+    setSubmitted(false);
+    setRevealCurrent(false);
+    setElapsedSec(0);
+  };
 
   const handleSelectDifficulty = (nextDiff: ExamDifficultyChoice) => {
     if (nextDiff === difficulty) return;
     onResetQuiz();
     setDifficulty(nextDiff);
-    setAttemptState(getOrInitAttemptState(moduleId, nextDiff));
+    setAttemptState(getOrInitAttemptState(moduleId, nextDiff, activeTrack));
     setCurrentIdx(0);
     setSubmitted(false);
     setRevealCurrent(false);
@@ -122,11 +153,11 @@ export function QuizRunner({
   };
 
   const preparedSlate = useMemo(
-    () => buildExamSlate(mcqs, difficulty, attemptState),
-    [mcqs, difficulty, attemptState]
+    () => buildExamSlate(mcqs, difficulty, attemptState, activeTrack),
+    [mcqs, difficulty, attemptState, activeTrack]
   );
 
-  // Live exam timer while active and unsubmitted (countdown 45:00 for AZ-900 leveled exams)
+  // Live exam timer while active and unsubmitted (countdown 45:00 for AZ-900, 100:00 for AZ-104)
   useEffect(() => {
     if (phase !== 'active' || viewMode !== 'exam' || submitted || preparedSlate.length === 0) {
       return;
@@ -134,14 +165,14 @@ export function QuizRunner({
     const id = setInterval(() => {
       setElapsedSec((t) => {
         const next = t + 1;
-        if (capabilities.hasLevels && next >= AZ900_DURATION_SECONDS) {
+        if (capabilities.hasLevels && next >= activeTrackConfig.durationSeconds) {
           setSubmitted(true);
         }
         return next;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [phase, viewMode, submitted, preparedSlate.length, capabilities.hasLevels]);
+  }, [phase, viewMode, submitted, preparedSlate.length, capabilities.hasLevels, activeTrackConfig.durationSeconds]);
 
   const currentPrepared = preparedSlate[currentIdx];
   const currentItem = currentPrepared?.item;
@@ -215,11 +246,10 @@ export function QuizRunner({
     let answered = 0;
     let correct = 0;
     let incorrect = 0;
-    const byDomain: Record<'D1' | 'D2' | 'D3', { total: number; correct: number }> = {
-      D1: { total: 0, correct: 0 },
-      D2: { total: 0, correct: 0 },
-      D3: { total: 0, correct: 0 },
-    };
+    const byDomain: Record<string, { total: number; correct: number }> = {};
+    for (const dom of activeTrackConfig.domains) {
+      byDomain[dom.id] = { total: 0, correct: 0 };
+    }
 
     for (const p of preparedSlate) {
       const q = p.item;
@@ -242,17 +272,19 @@ export function QuizRunner({
     const scorePct = total > 0 ? Math.round((correct / total) * 100) : 0;
     const scaledScore = total > 0 ? Math.round((correct / total) * 1000) : 0;
     return { total, answered, correct, incorrect, unanswered, scorePct, scaledScore, byDomain };
-  }, [preparedSlate, moduleId, mcqChoices]);
+  }, [preparedSlate, moduleId, mcqChoices, activeTrackConfig.domains]);
 
-  const remainingSec = Math.max(0, AZ900_DURATION_SECONDS - elapsedSec);
+  const remainingSec = Math.max(0, activeTrackConfig.durationSeconds - elapsedSec);
   const isLowTime = capabilities.hasLevels && remainingSec <= 300;
+  const activeDurationMinutes = Math.round(activeTrackConfig.durationSeconds / 60);
 
   const handleRetake = () => {
     onResetQuiz();
     const nextAttempt = startNextAttemptState(
       moduleId,
       difficulty,
-      preparedSlate.map((p) => p.item)
+      preparedSlate.map((p) => p.item),
+      activeTrack
     );
     setAttemptState(nextAttempt);
     setSubmitted(false);
@@ -272,6 +304,72 @@ export function QuizRunner({
 
   return (
     <div className="space-y-5">
+      {/* Separate Certification Exam Track Switcher (AZ-900 vs AZ-104) */}
+      {hasMultipleTracks && (
+        <div className="rounded-2xl bg-white border border-slate-200 p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Select Certification Exam Track (Topic-Isolated Banks)
+            </span>
+            <span className="text-[11px] font-semibold text-slate-400">
+              {activeTrackConfig.fullTitle} · {activeDurationMinutes} min · {activeTrackConfig.domains.length} Official Domains
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {examTracks.map((trk) => {
+              const isSelected = activeTrack === trk.trackId;
+              const activeBorder =
+                trk.trackId === 'AZ-104'
+                  ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600/20'
+                  : 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600/20';
+              const badgeColor =
+                trk.trackId === 'AZ-104'
+                  ? isSelected
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                  : isSelected
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-blue-50 text-blue-700 border border-blue-200';
+              return (
+                <button
+                  key={trk.trackId}
+                  type="button"
+                  onClick={() => handleSelectTrack(trk.trackId)}
+                  className={`flex items-center justify-between gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    isSelected
+                      ? activeBorder
+                      : 'border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${badgeColor}`}>
+                        {trk.trackId}
+                      </span>
+                      <span className="text-sm font-bold text-slate-900 truncate">
+                        {trk.config.fullTitle.replace(`${trk.trackId} · `, '')}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">
+                      {Math.round(trk.config.durationSeconds / 60)} min · {trk.config.targetQuestions} Qs/exam ·{' '}
+                      {trk.config.domains.length} Domains
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-bold text-slate-800 tabular-nums">
+                      {trk.totalCount} Qs
+                    </div>
+                    <div className="text-[10px] font-medium text-slate-500 tabular-nums">
+                      {trk.easyCount} Easy · {trk.hardCount} Hard
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Top Exam Control Bar */}
       <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-center gap-3">
@@ -355,7 +453,11 @@ export function QuizRunner({
                   : 'bg-slate-50 border-slate-200 text-slate-700'
               }`}
               translate="no"
-              title={capabilities.hasLevels ? 'Official AZ-900 45-minute countdown' : 'Elapsed time'}
+              title={
+                capabilities.hasLevels
+                  ? `Official ${activeTrackConfig.shortTitle} ${activeDurationMinutes}-minute countdown`
+                  : 'Elapsed time'
+              }
             >
               <Clock className={`w-3.5 h-3.5 ${isLowTime ? 'text-rose-600' : 'text-blue-600'}`} />
               <span>
@@ -411,13 +513,15 @@ export function QuizRunner({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
             <div>
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider mb-2 bg-slate-100 text-slate-700">
+                {activeTrackConfig.shortTitle} ·{' '}
                 {difficulty === 'hard' ? 'Hard Mode · Real Exam Simulation' : 'Easy Mode · Fundamentals Drill'}
               </div>
               <h2 className="text-2xl font-bold text-slate-900">
-                Welcome! Ready for {difficulty === 'hard' ? 'Hard Exam Simulation' : 'Easy Knowledge Check'}
+                {activeTrackConfig.fullTitle} —{' '}
+                {difficulty === 'hard' ? 'Hard Exam Simulation' : 'Easy Knowledge Check'}
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Anti-memorization active: every new attempt rotates unseen questions, flips question formats, and permutes every option & dropdown order.
+                100% pure {activeTrackConfig.shortTitle} syllabus topics. Anti-memorization active: every new attempt rotates unseen questions, flips question formats, and permutes every option &amp; dropdown order.
               </p>
             </div>
             <span className="self-start sm:self-center px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold tabular-nums shrink-0">
@@ -429,8 +533,10 @@ export function QuizRunner({
             <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3.5">
               <Clock className="w-5 h-5 text-slate-600 shrink-0" />
               <div>
-                <div className="text-xs text-slate-500">Official AZ-900 Exam Time</div>
-                <div className="font-bold text-rose-700">45 minutes (Countdown)</div>
+                <div className="text-xs text-slate-500">
+                  Official {activeTrackConfig.shortTitle} Exam Time
+                </div>
+                <div className="font-bold text-rose-700">{activeDurationMinutes} minutes (Countdown)</div>
               </div>
             </div>
 
@@ -490,13 +596,19 @@ export function QuizRunner({
             </div>
           </div>
 
-          {/* Official AZ-900 Stratified Domain Breakdown */}
+          {/* Official Stratified Domain Breakdown */}
           <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Exam Syllabus Weighting (AZ-900 Official Pattern · {preparedSlate.length} Questions)
+              Exam Syllabus Weighting ({activeTrackConfig.shortTitle} Official Pattern · {preparedSlate.length} Questions)
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {AZ900_DOMAINS.map((dom) => (
+            <div
+              className={`grid grid-cols-1 gap-3 ${
+                activeTrackConfig.domains.length >= 5
+                  ? 'md:grid-cols-2 lg:grid-cols-3'
+                  : 'md:grid-cols-3'
+              }`}
+            >
+              {activeTrackConfig.domains.map((dom) => (
                 <div
                   key={dom.id}
                   className="p-3 rounded-lg bg-white border border-slate-200/80 flex items-center justify-between gap-2"
@@ -506,7 +618,7 @@ export function QuizRunner({
                     <div className="text-[11px] text-slate-500">Official weight: {dom.weightRange}</div>
                   </div>
                   <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100 text-xs font-bold tabular-nums shrink-0">
-                    {stats.byDomain[dom.id].total} Qs
+                    {stats.byDomain[dom.id]?.total ?? 0} Qs
                   </span>
                 </div>
               ))}
@@ -515,16 +627,20 @@ export function QuizRunner({
 
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-slate-500">
-              Total Bank Pool: <strong>{mcqs.length}</strong> items ({capabilities.easyCount} Easy ·{' '}
+              {activeTrackConfig.shortTitle} Bank Pool: <strong>{capabilities.trackPoolCount}</strong> items ({capabilities.easyCount} Easy ·{' '}
               {capabilities.hardCount} Hard). Retaking after submission pulls fresh unseen items/variants.
             </div>
             <button
               type="button"
               onClick={() => setPhase('active')}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-xs cursor-pointer"
+              className={`inline-flex items-center gap-2 px-5 py-3 rounded-xl text-white text-sm font-bold shadow-xs cursor-pointer ${
+                activeTrack === 'AZ-104'
+                  ? 'bg-indigo-600 hover:bg-indigo-700'
+                  : 'bg-blue-600 hover:bg-blue-700'
+              }`}
             >
               <Play className="w-4 h-4 fill-current" />
-              Start {difficulty === 'hard' ? 'Hard' : 'Easy'} Exam (Attempt #{attemptState.attemptNumber})
+              Start {activeTrackConfig.shortTitle} {difficulty === 'hard' ? 'Hard' : 'Easy'} Exam (Attempt #{attemptState.attemptNumber})
             </button>
           </div>
         </div>
@@ -880,11 +996,17 @@ export function QuizRunner({
             {capabilities.hasLevels && (
               <div className="mt-5 pt-5 border-t border-slate-100 space-y-2.5">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Performance by Official AZ-900 Domain
+                  Performance by Official {activeTrackConfig.shortTitle} Domain
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {AZ900_DOMAINS.map((dom) => {
-                    const dStats = stats.byDomain[dom.id];
+                <div
+                  className={`grid grid-cols-1 gap-3 ${
+                    activeTrackConfig.domains.length >= 5
+                      ? 'md:grid-cols-2 lg:grid-cols-3'
+                      : 'md:grid-cols-3'
+                  }`}
+                >
+                  {activeTrackConfig.domains.map((dom) => {
+                    const dStats = stats.byDomain[dom.id] || { total: 0, correct: 0 };
                     const dPct = dStats.total > 0 ? Math.round((dStats.correct / dStats.total) * 100) : 0;
                     return (
                       <div key={dom.id} className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2">

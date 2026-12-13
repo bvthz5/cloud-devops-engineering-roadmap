@@ -1,5 +1,5 @@
 {
-  "title": "Azure Easy Mode Practice Bank (AZ-900 Fundamentals)",
+  "title": "AZ-900 Easy Mode — Azure Fundamentals Drill Bank",
   "questions": [
     {
       "id": "ez-01",
@@ -35,7 +35,8 @@
         "D"
       ],
       "answerMarkdown": "**Compute** and **Storage** are the two foundational IT services offered by every cloud provider over the internet.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-02",
@@ -63,7 +64,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "Cloud platforms provision compute and storage rapidly on demand, letting you **scale much faster** than buying and installing on-premises hardware.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-03",
@@ -89,7 +91,8 @@
         ]
       },
       "answerMarkdown": "**Capital expenditures (CapEx)** are upfront investments in physical assets like servers and hardware. Cloud usage follows **OpEx** (pay as you consume).",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-03b",
@@ -118,7 +121,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "Cloud pay-as-you-go shifts infrastructure spend from upfront **CapEx** (buying physical gear) to ongoing **OpEx** (operating expenses).",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-04",
@@ -146,7 +150,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "Connecting an on-premises private datacenter with public cloud resources creates a **hybrid cloud**.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-05",
@@ -174,7 +179,8 @@
       ],
       "correctOption": "C",
       "answerMarkdown": "In **IaaS** (Virtual Machines), Microsoft always manages **physical datacenters, hardware, and physical hosts**, while you manage OS, apps, and data.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-06",
@@ -202,7 +208,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Agility** is the speed at which you can rapidly deploy, reconfigure, and retire cloud resources as business needs change.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-07",
@@ -230,7 +237,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "**Elasticity** is the cloud's ability to automatically scale resources up/out and back down/in dynamically as demand shifts.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-08",
@@ -258,7 +266,8 @@
       ],
       "correctOption": "C",
       "answerMarkdown": "Adding **more VM/container instances** is **horizontal scaling (scale out)**. Upgrading CPU/RAM on a single VM is **vertical scaling**.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-09",
@@ -286,7 +295,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "Spreading workloads across multiple regions ensures applications remain online if one region goes down (**High availability**).",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-10",
@@ -318,7 +328,8 @@
         "B"
       ],
       "answerMarkdown": "Customers patch and manage the operating system in **On-premises** datacenters and **IaaS** VMs. In PaaS and SaaS, the cloud provider manages the OS.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-11",
@@ -346,7 +357,8 @@
       ],
       "correctOption": "C",
       "answerMarkdown": "**Software as a service (SaaS)** (such as Microsoft 365 or CRM tools) is typically licensed via monthly or annual user subscriptions.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-12",
@@ -374,7 +386,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "**Azure SQL Database** is a fully managed **PaaS** relational database where Microsoft handles OS and SQL engine patching.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-13",
@@ -402,7 +415,8 @@
       ],
       "correctOption": "C",
       "answerMarkdown": "**Azure Virtual Machines** are **IaaS**; App Service and Cosmos DB are **PaaS**; Microsoft 365 is **SaaS**.",
-      "domainId": "D1"
+      "domainId": "D1",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-14",
@@ -434,7 +448,8 @@
         "D"
       ],
       "answerMarkdown": "**Resource location** (power/tax/region pricing differences) and **resource usage** (compute hours, GBs, egress) directly affect your Azure bill.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-15",
@@ -466,7 +481,8 @@
         "B"
       ],
       "answerMarkdown": "Tags add `Name: Value` metadata to group and report costs across **environments** and **departments/cost centers**.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-16",
@@ -494,7 +510,8 @@
       ],
       "correctOption": "C",
       "answerMarkdown": "Use the **Azure Pricing calculator** to estimate costs *before* provisioning; Cost Management tracks spend *after* resources exist.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-17",
@@ -520,7 +537,8 @@
         ]
       },
       "answerMarkdown": "**Resource tags** attach billing metadata like `CostCenter` and `Project` to Azure resources for Cost Analysis reporting.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-17b",
@@ -549,7 +567,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Tags** store the `CostCenter` metadata, and **Azure Policy** enforces that tags exist (or auto-remediates missing tags).",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-18",
@@ -577,7 +596,8 @@
       ],
       "correctOption": "D",
       "answerMarkdown": "**Azure Policy** evaluates and enforces organizational resource standards (locations, SKUs, tags, security configs) across Azure.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-19",
@@ -605,7 +625,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Azure Policy** restricts allowed VM SKUs (sizes/vCPUs) and allowed Azure regions at deployment time.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-20",
@@ -630,7 +651,8 @@
         ]
       },
       "answerMarkdown": "Resource locks (`Delete` / `ReadOnly`) can be applied at three scopes: **subscription**, **resource group**, or **individual resource**.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-21",
@@ -662,7 +684,8 @@
         "D"
       ],
       "answerMarkdown": "You can **create new resources** and **create Microsoft Entra users** in the Azure portal. Availability Zones are immutable after VM creation.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-22",
@@ -690,7 +713,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Azure Cloud Shell** is an interactive, pre-authenticated shell accessed directly inside **a web browser** via the Azure portal or `shell.azure.com`.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-23",
@@ -718,7 +742,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Azure CLI** uses Bash-friendly syntax (`az ...`), making it the ideal choice for Linux administrators.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-24",
@@ -746,7 +771,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "**Azure Arc** projects on-premises and multicloud servers/Kubernetes clusters into Azure Resource Manager for unified governance.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-25",
@@ -774,7 +800,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Azure Advisor** evaluates live resources and issues best-practice recommendations across **Cost, Reliability, Security, Operational Excellence, and Performance**.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-26",
@@ -802,7 +829,8 @@
       ],
       "correctOption": "C",
       "answerMarkdown": "**Azure Monitor** tracks telemetry/metrics and fires alerts or autoscale rules when metric thresholds are crossed.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-27",
@@ -830,7 +858,8 @@
       ],
       "correctOption": "C",
       "answerMarkdown": "**Health advisories** inside **Azure Service Health** warn you proactively about service retirements, quota changes, and breaking changes.",
-      "domainId": "D3"
+      "domainId": "D3",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-28",
@@ -858,7 +887,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "A **resource group** is the logical container holding related Azure resources in one subscription.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-29",
@@ -890,7 +920,8 @@
         "D"
       ],
       "answerMarkdown": "**Resource groups** and individual **resources** live inside a subscription. Management groups sit *above* subscriptions, and Entra users live in the Microsoft Entra tenant.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-30",
@@ -918,7 +949,8 @@
       ],
       "correctOption": "D",
       "answerMarkdown": "**Region pairs** pair Azure regions inside the same geography (typically 300+ miles apart) for regional resilience and sequenced platform updates.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-31",
@@ -946,7 +978,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "**Management groups** sit above subscriptions so RBAC and Azure Policies assigned once inherit to all child subscriptions.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-32",
@@ -974,7 +1007,8 @@
       ],
       "correctOption": "D",
       "answerMarkdown": "**Azure Resource Manager (ARM)** is Azure's control-plane deployment and management layer.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-33",
@@ -1002,7 +1036,8 @@
       ],
       "correctOption": "D",
       "answerMarkdown": "**Azure Virtual Machine Scale Sets (VMSS)** deploy and automatically scale identical load-balanced VMs.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-34",
@@ -1030,7 +1065,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "**Azure Functions** executes event-driven serverless **code** and bills only while code runs.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-35",
@@ -1058,7 +1094,8 @@
       ],
       "correctOption": "B",
       "answerMarkdown": "**VPN Gateway** builds encrypted Site-to-Site / Point-to-Site tunnels between on-premises networks and Azure VNets.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-36",
@@ -1090,7 +1127,8 @@
         "D"
       ],
       "answerMarkdown": "**Azure VPN Gateway** (encrypted internet) and **Azure ExpressRoute** (dedicated private connection) connect on-premises networks to Azure.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-37",
@@ -1118,7 +1156,8 @@
       ],
       "correctOption": "D",
       "answerMarkdown": "**Azure Virtual Desktop (AVD)** streams managed cloud Windows desktops and applications to Windows, Mac, iOS, and Android users.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-38",
@@ -1146,7 +1185,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Azure Blob Storage** is built for massive unstructured object data such as text, images, media, and logs.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-39",
@@ -1174,7 +1214,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Archive tier** (min 180 days) stores blobs offline with the lowest storage cost and requires rehydration before reading.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-40",
@@ -1202,7 +1243,8 @@
       ],
       "correctOption": "D",
       "answerMarkdown": "**Single sign-on (SSO)** lets one login grant seamless access across multiple trusted applications.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-41",
@@ -1231,7 +1273,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Conditional Access** evaluates device compliance, user risk, and client app signals before allowing or blocking access.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-41b",
@@ -1264,7 +1307,8 @@
         "B"
       ],
       "answerMarkdown": "**Conditional Access** checks location/risk/device signals and enforces rules such as **Require MFA**, **Require compliant device**, or **Block access**.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-42",
@@ -1292,7 +1336,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Defense in depth** wraps 7 layers (Physical -> Identity -> Perimeter -> Network -> Compute -> App -> Data) so no single breach compromises everything.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-43",
@@ -1324,7 +1369,8 @@
         "D"
       ],
       "answerMarkdown": "**Microsoft Entra ID** provides cloud **Authentication**, **Single sign-on (SSO)**, App Management, and Device Management.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-44",
@@ -1352,7 +1398,8 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Microsoft Entra Connect Sync** synchronizes user/group identities between on-premises AD DS and Microsoft Entra ID.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-45",
@@ -1377,7 +1424,8 @@
         ]
       },
       "answerMarkdown": "**Microsoft Entra Domain Services** deploys managed domain controllers providing domain join, GPO, LDAP, and Kerberos/NTLM.",
-      "domainId": "D2"
+      "domainId": "D2",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-46",
@@ -1405,7 +1453,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Private cloud** provides dedicated infrastructure for a single organization either on-premises or hosted exclusively off-site."
+      "answerMarkdown": "**Private cloud** provides dedicated infrastructure for a single organization either on-premises or hosted exclusively off-site.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-47",
@@ -1433,7 +1482,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "Using services from **two or more public cloud providers** simultaneously is a **multicloud** deployment."
+      "answerMarkdown": "Using services from **two or more public cloud providers** simultaneously is a **multicloud** deployment.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-48",
@@ -1461,7 +1511,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Azure VMware Solution** lets teams migrate and run existing VMware environments natively inside Azure."
+      "answerMarkdown": "**Azure VMware Solution** lets teams migrate and run existing VMware environments natively inside Azure.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-49",
@@ -1489,7 +1540,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "Making **one machine larger/smaller** is **vertical scaling**; adding/removing instances is **horizontal scaling**."
+      "answerMarkdown": "Making **one machine larger/smaller** is **vertical scaling**; adding/removing instances is **horizontal scaling**.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-50",
@@ -1521,7 +1573,8 @@
         "A",
         "B"
       ],
-      "answerMarkdown": "Cloud delivers **performance predictability** (autoscaling/load balancing) and **cost predictability** (real-time spend tracking and Pricing Calculator)."
+      "answerMarkdown": "Cloud delivers **performance predictability** (autoscaling/load balancing) and **cost predictability** (real-time spend tracking and Pricing Calculator).",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-51",
@@ -1553,7 +1606,8 @@
           }
         ]
       },
-      "answerMarkdown": "**Management OF the cloud** refers to automated lifecycle tools (autoscale, templates, alerts); **Management IN the cloud** refers to interfaces (Portal, CLI, PowerShell, APIs)."
+      "answerMarkdown": "**Management OF the cloud** refers to automated lifecycle tools (autoscale, templates, alerts); **Management IN the cloud** refers to interfaces (Portal, CLI, PowerShell, APIs).",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-52",
@@ -1581,7 +1635,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "Right-sizing, deallocating idle Dev/Test VMs, and scaling down automatically eliminate wasted energy and compute."
+      "answerMarkdown": "Right-sizing, deallocating idle Dev/Test VMs, and scaling down automatically eliminate wasted energy and compute.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-53",
@@ -1618,7 +1673,8 @@
         "B",
         "C"
       ],
-      "answerMarkdown": "In every cloud model, **Data (`A`), Devices (`B`), and Accounts/Identities (`C`)** ALWAYS remain the customer responsibility."
+      "answerMarkdown": "In every cloud model, **Data (`A`), Devices (`B`), and Accounts/Identities (`C`)** ALWAYS remain the customer responsibility.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-54",
@@ -1646,7 +1702,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Reliability** is the ability of a system to recover from failures and continue operating (supported by Azure global regions and redundancy)."
+      "answerMarkdown": "**Reliability** is the ability of a system to recover from failures and continue operating (supported by Azure global regions and redundancy).",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-55",
@@ -1674,7 +1731,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**PaaS** (such as Azure App Service) manages OS, middleware, and runtime patching while letting developers deploy app code rapidly."
+      "answerMarkdown": "**PaaS** (such as Azure App Service) manages OS, middleware, and runtime patching while letting developers deploy app code rapidly.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-56",
@@ -1702,7 +1760,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "The **consumption-based model** (pay-as-you-go) charges based on real usage without upfront CapEx hardware costs."
+      "answerMarkdown": "The **consumption-based model** (pay-as-you-go) charges based on real usage without upfront CapEx hardware costs.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-57",
@@ -1734,7 +1793,8 @@
           }
         ]
       },
-      "answerMarkdown": "The **Azure Free Account** requires phone + credit card verification; the **Azure Free Student Account** gives `$100` credit with **no credit card**."
+      "answerMarkdown": "The **Azure Free Account** requires phone + credit card verification; the **Azure Free Student Account** gives `$100` credit with **no credit card**.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-58",
@@ -1762,7 +1822,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "To ensure quorum and resiliency, Availability Zone-enabled regions always have a **minimum of 3 physically separate Availability Zones**."
+      "answerMarkdown": "To ensure quorum and resiliency, Availability Zone-enabled regions always have a **minimum of 3 physically separate Availability Zones**.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-59",
@@ -1794,7 +1855,8 @@
         "A",
         "B"
       ],
-      "answerMarkdown": "Resource groups **cannot be nested or renamed** (`A`), deleting one deletes all contained resources (`B`), each resource sits in **only 1 RG**, and tags do **not** inherit."
+      "answerMarkdown": "Resource groups **cannot be nested or renamed** (`A`), deleting one deletes all contained resources (`B`), each resource sits in **only 1 RG**, and tags do **not** inherit.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-60",
@@ -1834,7 +1896,8 @@
           "res"
         ]
       },
-      "answerMarkdown": "Azure hierarchy runs top-down: **Management Groups -> Subscriptions -> Resource Groups -> Resources**."
+      "answerMarkdown": "Azure hierarchy runs top-down: **Management Groups -> Subscriptions -> Resource Groups -> Resources**.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-61",
@@ -1862,7 +1925,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Update domains** stagger planned maintenance reboots across VMs; **Fault domains** protect against unplanned rack/power/network failures."
+      "answerMarkdown": "**Update domains** stagger planned maintenance reboots across VMs; **Fault domains** protect against unplanned rack/power/network failures.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-62",
@@ -1906,7 +1970,8 @@
           }
         ]
       },
-      "answerMarkdown": "**ACI** = simplest container PaaS; **Azure Container Apps** = built-in scaling/load balancing; **AKS** = full Kubernetes fleet orchestration."
+      "answerMarkdown": "**ACI** = simplest container PaaS; **Azure Container Apps** = built-in scaling/load balancing; **AKS** = full Kubernetes fleet orchestration.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-63",
@@ -1950,7 +2015,8 @@
           }
         ]
       },
-      "answerMarkdown": "**Azure AI Services** = ready APIs; **Azure ML** = custom model lifecycle; **Azure IoT Hub** = bi-directional device telemetry."
+      "answerMarkdown": "**Azure AI Services** = ready APIs; **Azure ML** = custom model lifecycle; **Azure IoT Hub** = bi-directional device telemetry.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-64",
@@ -1978,7 +2044,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Azure Cosmos DB** is Microsofts globally distributed, multi-model NoSQL database service."
+      "answerMarkdown": "**Azure Cosmos DB** is Microsofts globally distributed, multi-model NoSQL database service.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-65",
@@ -2006,7 +2073,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Alias records** bind DNS names directly to Azure resources and track IP updates automatically. *(Note: you cannot buy domain names through Azure DNS itself.)*"
+      "answerMarkdown": "**Alias records** bind DNS names directly to Azure resources and track IP updates automatically. *(Note: you cannot buy domain names through Azure DNS itself.)*",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-66",
@@ -2034,7 +2102,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**ExpressRoute Global Reach** exchanges traffic across multiple ExpressRoute circuits privately via Microsofts backbone."
+      "answerMarkdown": "**ExpressRoute Global Reach** exchanges traffic across multiple ExpressRoute circuits privately via Microsofts backbone.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-67",
@@ -2062,7 +2131,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**GZRS** combines primary-region **ZRS** (3 Availability Zones) + secondary-region **LRS** replication for maximum durability (`16 nines`)."
+      "answerMarkdown": "**GZRS** combines primary-region **ZRS** (3 Availability Zones) + secondary-region **LRS** replication for maximum durability (`16 nines`).",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-68",
@@ -2106,7 +2176,8 @@
           }
         ]
       },
-      "answerMarkdown": "**Azure Data Box** = offline 80 TB shipping appliance; **AzCopy** = fast CLI 1-way sync; **Azure File Sync** = bi-directional Windows Server hybrid cache."
+      "answerMarkdown": "**Azure Data Box** = offline 80 TB shipping appliance; **AzCopy** = fast CLI 1-way sync; **Azure File Sync** = bi-directional Windows Server hybrid cache.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-69",
@@ -2140,7 +2211,8 @@
           }
         ]
       },
-      "answerMarkdown": "**Authentication (`AuthN`)** verifies identity; **Authorization (`AuthZ`)** enforces permissions after login."
+      "answerMarkdown": "**Authentication (`AuthN`)** verifies identity; **Authorization (`AuthZ`)** enforces permissions after login.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-70",
@@ -2177,7 +2249,8 @@
         "B",
         "C"
       ],
-      "answerMarkdown": "Microsoft Entra ID supports three passwordless options: **Windows Hello for Business**, **Microsoft Authenticator app**, and **FIDO2 security keys**."
+      "answerMarkdown": "Microsoft Entra ID supports three passwordless options: **Windows Hello for Business**, **Microsoft Authenticator app**, and **FIDO2 security keys**.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-71",
@@ -2210,7 +2283,8 @@
         "B",
         "C"
       ],
-      "answerMarkdown": "Zero Trust never trusts by network location—it relies on **Verify explicitly**, **Least privilege access**, and **Assume breach**."
+      "answerMarkdown": "Zero Trust never trusts by network location—it relies on **Verify explicitly**, **Least privilege access**, and **Assume breach**.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-72",
@@ -2238,7 +2312,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Azure Key Vault** securely stores secrets, encryption keys, and certificates with RBAC access control and rotation."
+      "answerMarkdown": "**Azure Key Vault** securely stores secrets, encryption keys, and certificates with RBAC access control and rotation.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-73",
@@ -2266,7 +2341,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Microsoft Defender for Cloud** provides CSPM assessment, hardening recommendations, and threat alerts across hybrid and multicloud estates."
+      "answerMarkdown": "**Microsoft Defender for Cloud** provides CSPM assessment, hardening recommendations, and threat alerts across hybrid and multicloud estates.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-74",
@@ -2294,7 +2370,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**B2B direct connect** lets external users access Teams shared channels via mutual trust **without creating Guest accounts** in your tenant."
+      "answerMarkdown": "**B2B direct connect** lets external users access Teams shared channels via mutual trust **without creating Guest accounts** in your tenant.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-75",
@@ -2338,7 +2415,8 @@
           }
         ]
       },
-      "answerMarkdown": "EA **Credit alerts** fire automatically at 90% and 100%; **Reservations** lock specific capacity; **Spot VMs** use reclaimable spare capacity at huge discounts."
+      "answerMarkdown": "EA **Credit alerts** fire automatically at 90% and 100%; **Reservations** lock specific capacity; **Spot VMs** use reclaimable spare capacity at huge discounts.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-76",
@@ -2366,7 +2444,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "An **Azure Policy Initiative** groups multiple related policy definitions together under a single compliance objective."
+      "answerMarkdown": "An **Azure Policy Initiative** groups multiple related policy definitions together under a single compliance objective.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-77",
@@ -2394,7 +2473,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Microsoft Purview** delivers unified data governance (discovery, classification, lineage) plus M365 risk and compliance."
+      "answerMarkdown": "**Microsoft Purview** delivers unified data governance (discovery, classification, lineage) plus M365 risk and compliance.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-78",
@@ -2422,7 +2502,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Microsoft Service Trust Portal** (`servicetrust.microsoft.com`) provides compliance audit reports after Entra sign-in + NDA acceptance."
+      "answerMarkdown": "**Microsoft Service Trust Portal** (`servicetrust.microsoft.com`) provides compliance audit reports after Entra sign-in + NDA acceptance.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-79",
@@ -2450,7 +2531,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Bicep** is a declarative IaC language that is simpler than JSON ARM templates and deploys idempotently through ARM."
+      "answerMarkdown": "**Bicep** is a declarative IaC language that is simpler than JSON ARM templates and deploys idempotently through ARM.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-80",
@@ -2494,7 +2576,8 @@
           }
         ]
       },
-      "answerMarkdown": "**Azure Status** (global) -> **Service Health** (your used services/regions) -> **Resource Health** (individual resource diagnosis)."
+      "answerMarkdown": "**Azure Status** (global) -> **Service Health** (your used services/regions) -> **Resource Health** (individual resource diagnosis).",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-81",
@@ -2522,7 +2605,8 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Application Insights** (part of Azure Monitor) tracks live web app performance, dependency latency, and synthetic availability checks."
+      "answerMarkdown": "**Application Insights** (part of Azure Monitor) tracks live web app performance, dependency latency, and synthetic availability checks.",
+      "examTrack": "AZ-900"
     },
     {
       "id": "ez-82",
@@ -2550,7 +2634,9 @@
         }
       ],
       "correctOption": "A",
-      "answerMarkdown": "Azure Resource Locks are **`CanNotDelete` (Delete)** and **`ReadOnly`**. **`CanNotDelete`** permits reading & updating while blocking delete."
+      "answerMarkdown": "Azure Resource Locks are **`CanNotDelete` (Delete)** and **`ReadOnly`**. **`CanNotDelete`** permits reading & updating while blocking delete.",
+      "examTrack": "AZ-900"
     }
-  ]
+  ],
+  "examTrack": "AZ-900"
 }

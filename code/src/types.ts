@@ -53,8 +53,9 @@ export interface QAItem {
   selectCount?: number;
   questionType?: ExamQuestionType;
   difficultyLevel?: 'easy' | 'hard';
+  examTrack?: string;
   variantGroup?: string;
-  domainId?: 'D1' | 'D2' | 'D3';
+  domainId?: 'D1' | 'D2' | 'D3' | 'D4' | 'D5';
   domainLabel?: string;
   examTags?: string[];
   reorderConfig?: ReorderConfig;
@@ -68,6 +69,8 @@ export interface StudySection {
   markdown: string;
   sourcePath: string;
   category: 'note' | 'scenario' | 'troubleshooting' | 'practice' | 'revision';
+  track?: string;
+  trackLabel?: string;
 }
 
 export interface ModuleSummary {

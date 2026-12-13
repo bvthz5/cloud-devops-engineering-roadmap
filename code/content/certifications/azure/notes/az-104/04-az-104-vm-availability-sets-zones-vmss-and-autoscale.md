@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Configure virtual machine availability* (Maintenance Types, Availability Sets, Update/Fault Domains, Availability Zones, VMSS Flexible vs Uniform, Max Spreading & Autoscale Rules).
 
-![Azure VM High Availability: Fault/Update Domains, Zones & VMSS Autoscale](../../../../../assets/certifications/azure/08-az104-vm-availability-zones-vmss.jpg)
+![Azure VM High Availability: Fault/Update Domains, Zones & VMSS Autoscale](../../../../../../assets/certifications/azure/08-az104-vm-availability-zones-vmss.jpg)
 
 ---
 

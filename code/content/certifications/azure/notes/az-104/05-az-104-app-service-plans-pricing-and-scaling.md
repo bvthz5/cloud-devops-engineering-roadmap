@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Configure Azure App Service plans* (Shared vs. Dedicated vs. Isolated compute tiers, feature comparison matrix, scale up vs. scale out, rule-based vs. automatic elastic autoscale).
 
-![Azure App Service Plans: Compute Tiers and Scaling](../../../../../assets/certifications/azure/09-az104-app-service-plans-and-scaling.jpg)
+![Azure App Service Plans: Compute Tiers and Scaling](../../../../../../assets/certifications/azure/09-az104-app-service-plans-and-scaling.jpg)
 
 ---
 

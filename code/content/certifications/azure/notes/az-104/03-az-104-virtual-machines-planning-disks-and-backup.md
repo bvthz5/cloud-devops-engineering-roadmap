@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Manage Azure compute resources* (Pre-Deployment Checklist, IP Reservations, Disk Types & IOPS, Portal/CLI/PowerShell/IaC Creation, Automation & Backup/Site Recovery).
 
-![Azure Virtual Machine Anatomy, Disk Tiers & BCDR Stack](../../../../../assets/certifications/azure/07-az104-vm-anatomy-disks-bcdr.jpg)
+![Azure Virtual Machine Anatomy, Disk Tiers & BCDR Stack](../../../../../../assets/certifications/azure/07-az104-vm-anatomy-disks-bcdr.jpg)
 
 ---
 

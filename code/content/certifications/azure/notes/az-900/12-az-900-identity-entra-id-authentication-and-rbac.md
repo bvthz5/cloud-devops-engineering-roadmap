@@ -6,7 +6,7 @@
 
 ## 1. Azure Directory Services (`Microsoft Entra ID` & `Domain Services`)
 
-![Microsoft Entra ID Ecosystem](../../../../../assets/certifications/azure/04-entra-id-ecosystem.png)
+![Microsoft Entra ID Ecosystem](../../../../../../assets/certifications/azure/04-entra-id-ecosystem.png)
 
 ### Microsoft Entra ID *(Cloud Identity & Access Management)*
 **In simple words:** **Microsoft Entra ID** *(formerly Azure AD)* is the global login gatekeeper for Microsoft 365, Azure, Dynamics 365, and custom apps. Microsoft guarantees global uptime while **you** manage users, passwords, and permissions — including **free suspicious sign-in detection** (unusual location/unknown device)!

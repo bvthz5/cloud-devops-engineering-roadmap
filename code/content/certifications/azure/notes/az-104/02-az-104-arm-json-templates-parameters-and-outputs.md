@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Prerequisites for Azure administrators* (Declarative IaC, ARM JSON Schema, Parameters, Outputs & CLI/PowerShell Deployment Steps). *(Note: Microsoft recommends **Bicep** for new IaC projects, while AZ-104 tests reading/deploying both **ARM JSON** and **Bicep**.)*
 
-![JSON ARM Template Structure & Deployment Lifecycle](../../../../../assets/certifications/azure/06-az104-arm-template-lifecycle.jpg)
+![JSON ARM Template Structure & Deployment Lifecycle](../../../../../../assets/certifications/azure/06-az104-arm-template-lifecycle.jpg)
 
 ---
 

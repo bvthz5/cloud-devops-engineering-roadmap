@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Protect network infrastructure in Azure (Part 1)* (Microsoft Cloud Security Benchmark network controls, Azure Virtual Network Manager, NSG 5-tuple & double evaluation, ASGs, User-Defined Routes & Longest Prefix Match, VNet Peering vs. Gateway Transit, Azure Virtual WAN).
 
-![Azure Network Control: NSGs, ASGs, UDRs, Peering and Virtual WAN](../../../../../assets/certifications/azure/12-az104-vnet-nsg-asg-udr-peering-vwan.jpg)
+![Azure Network Control: NSGs, ASGs, UDRs, Peering and Virtual WAN](../../../../../../assets/certifications/azure/12-az104-vnet-nsg-asg-udr-peering-vwan.jpg)
 
 ---
 

@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Configure Azure Container Instances* (Containers vs. VMs, ACI resource limits & VNet behavior, Container Groups & shared namespace/no port mapping, persistent volumes, Azure Container Apps vs. AKS).
 
-![Azure Container Compute: ACI Container Groups, ACA and AKS](../../../../../assets/certifications/azure/11-az104-containers-aci-aca-aks.jpg)
+![Azure Container Compute: ACI Container Groups, ACA and AKS](../../../../../../assets/certifications/azure/11-az104-containers-aci-aca-aks.jpg)
 
 ---
 

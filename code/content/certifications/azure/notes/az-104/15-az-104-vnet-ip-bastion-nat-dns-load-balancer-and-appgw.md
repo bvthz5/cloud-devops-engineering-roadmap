@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Domain 4: Implement and manage virtual networking (15–20%)* — *VNets & Reserved Subnets, Standard vs. Basic Public IPs, Azure Bastion, NAT Gateway, Public & Private Azure DNS Zones, Azure Load Balancer (`L4`) & Azure Application Gateway (`L7`).*
 
-![AZ-104 Virtual Networking: DNS, Bastion, NAT Gateway, Load Balancer and Application Gateway](../../../../../assets/certifications/azure/17-az104-dns-bastion-nat-lb-appgw.svg)
+![AZ-104 Virtual Networking: DNS, Bastion, NAT Gateway, Load Balancer and Application Gateway](../../../../../../assets/certifications/azure/17-az104-dns-bastion-nat-lb-appgw.svg)
 
 ---
 

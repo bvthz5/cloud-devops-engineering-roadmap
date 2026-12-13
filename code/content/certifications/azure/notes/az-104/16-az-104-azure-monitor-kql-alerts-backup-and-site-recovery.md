@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Domain 5: Monitor and maintain Azure resources (10–15%)* — *Metrics & Diagnostic Logs, Azure Monitor Agent (`AMA`) & Data Collection Rules (`DCR`), Log Analytics & KQL Queries, Alerts & Action Groups, Insights, Recovery Services vs. Backup Vaults, Azure Backup & Azure Site Recovery (`ASR`).*
 
-![AZ-104 Monitoring and BCDR: Azure Monitor, KQL, Alerts, Azure Backup and Site Recovery](../../../../../assets/certifications/azure/18-az104-monitor-kql-backup-asr.jpg)
+![AZ-104 Monitoring and BCDR: Azure Monitor, KQL, Alerts, Azure Backup and Site Recovery](../../../../../../assets/certifications/azure/18-az104-monitor-kql-backup-asr.jpg)
 
 ---
 

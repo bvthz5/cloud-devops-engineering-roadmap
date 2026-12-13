@@ -1106,7 +1106,19 @@ function main() {
       const noteFiles = collectFilesRecursive(
         notesDir,
         (_full, name) => name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
-      );
+      ).sort((a, b) => {
+        const trackRank = (p) => {
+          const norm = p.replace(/\\/g, '/').toLowerCase();
+          if (norm.includes('/az-900/') || norm.includes('az-900')) return 1;
+          if (norm.includes('/az-104/') || norm.includes('az-104')) return 2;
+          if (norm.includes('/az-400/') || norm.includes('az-400')) return 3;
+          if (norm.includes('/az-305/') || norm.includes('az-305')) return 4;
+          return 9;
+        };
+        const rDiff = trackRank(a) - trackRank(b);
+        if (rDiff !== 0) return rDiff;
+        return path.basename(a).localeCompare(path.basename(b), undefined, { numeric: true });
+      });
       const labFiles = collectFilesRecursive(
         labsDir,
         (_full, name) =>
@@ -1121,6 +1133,23 @@ function main() {
       const slug = `cert-${certTopicId}-unified-study-labs-exam`.slice(0, 100);
       const encodedSlug = encodeURIComponent(slug);
 
+      const detectNoteTrack = (relPath, docTitle) => {
+        const hay = `${relPath} ${docTitle}`.toLowerCase();
+        if (hay.includes('/az-900/') || /\baz[-_\s]?900\b/.test(hay)) {
+          return { track: 'AZ-900', trackLabel: 'AZ-900 · Azure Fundamentals' };
+        }
+        if (hay.includes('/az-104/') || /\baz[-_\s]?104\b/.test(hay)) {
+          return { track: 'AZ-104', trackLabel: 'AZ-104 · Azure Administrator' };
+        }
+        if (hay.includes('/az-400/') || /\baz[-_\s]?400\b/.test(hay)) {
+          return { track: 'AZ-400', trackLabel: 'AZ-400 · DevOps Engineer' };
+        }
+        if (hay.includes('/az-305/') || /\baz[-_\s]?305\b/.test(hay)) {
+          return { track: 'AZ-305', trackLabel: 'AZ-305 · Solutions Architect' };
+        }
+        return null;
+      };
+
       for (const filePath of noteFiles) {
         const raw = fs.readFileSync(filePath, 'utf8');
         const relPath = path.relative(REPO_ROOT, filePath).replace(/\\/g, '/');
@@ -1128,12 +1157,14 @@ function main() {
         const cleaned = cleanNoteBody(raw);
         if (cleaned.length > 20) {
           const noteId = `note-${notes.length + 1}`;
+          const trackInfo = detectNoteTrack(relPath, docTitle);
           notes.push({
             id: noteId,
             title: docTitle,
             markdown: cleaned,
             sourcePath: relPath,
             category: 'note',
+            ...(trackInfo || {}),
           });
           registerRoute(relPath, `#/module/${encodedSlug}?tab=notes&item=${noteId}`);
         }
@@ -1155,18 +1186,25 @@ function main() {
               }
             }
             const rawItems = Array.isArray(bank.questions) ? bank.questions : [];
+            const inferredTrackFromPath = relPath.toLowerCase().includes('/az-104/')
+              ? 'AZ-104'
+              : relPath.toLowerCase().includes('/az-900/')
+              ? 'AZ-900'
+              : bank.examTrack || undefined;
             for (const q of rawItems) {
               const idxNum = mcqs.length + 1;
               const attachedCase = q.caseStudyId ? caseStudiesById.get(q.caseStudyId) : q.caseStudy;
+              const resolvedTrack = q.examTrack || inferredTrackFromPath;
               mcqs.push({
                 id: q.id || `mcq-${idxNum}`,
                 number: `Q${idxNum}`,
                 question: q.question || '',
                 difficulty: q.difficultyLevel === 'easy' ? 'Easy' : q.difficultyLevel === 'hard' ? 'Hard' : 'MCQ',
-                section: q.section || (q.difficultyLevel === 'easy' ? 'AZ-900 Easy Bank' : 'Unified Tough Exam'),
+                section: q.section || (q.difficultyLevel === 'easy' ? `${resolvedTrack || 'Azure'} Easy Bank` : `${resolvedTrack || 'Azure'} Hard Exam`),
                 kind: 'mcq',
                 questionType: q.questionType || 'single',
                 difficultyLevel: q.difficultyLevel || 'hard',
+                examTrack: resolvedTrack || undefined,
                 variantGroup: q.variantGroup || undefined,
                 domainId: q.domainId || undefined,
                 domainLabel: q.domainLabel || undefined,

@@ -1,18 +1,68 @@
 import type { QAItem } from '../types';
 
-export const AZ900_DURATION_SECONDS = 45 * 60; // Official AZ-900 active exam time: 45 minutes
-export const AZ900_TARGET_QUESTIONS = 45; // Real AZ-900 exam range: 40-60 questions (45 stratified)
+export type ExamDomainId = 'D1' | 'D2' | 'D3' | 'D4' | 'D5';
 
-export const AZ900_DOMAINS: {
-  id: 'D1' | 'D2' | 'D3';
+export interface ExamDomainMeta {
+  id: ExamDomainId;
   title: string;
   weightRange: string;
   targetCount: number;
-}[] = [
+}
+
+export interface ExamTrackConfig {
+  id: string;
+  shortTitle: string;
+  fullTitle: string;
+  durationSeconds: number;
+  targetQuestions: number;
+  domains: ExamDomainMeta[];
+}
+
+export const AZ900_DURATION_SECONDS = 45 * 60;
+export const AZ900_TARGET_QUESTIONS = 45;
+
+export const AZ900_DOMAINS: ExamDomainMeta[] = [
   { id: 'D1', title: 'Describe Cloud Concepts', weightRange: '25–30%', targetCount: 12 },
   { id: 'D2', title: 'Describe Azure Architecture & Services', weightRange: '35–40%', targetCount: 18 },
   { id: 'D3', title: 'Describe Azure Management & Governance', weightRange: '30–35%', targetCount: 15 },
 ];
+
+export const AZ104_DURATION_SECONDS = 100 * 60; // Official AZ-104 active exam time: 100 minutes
+export const AZ104_TARGET_QUESTIONS = 50; // Real AZ-104 exam range: 40-60 questions (50 stratified)
+
+export const AZ104_DOMAINS: ExamDomainMeta[] = [
+  { id: 'D1', title: 'Manage Azure Identities & Governance', weightRange: '20–25%', targetCount: 11 },
+  { id: 'D2', title: 'Implement & Manage Storage', weightRange: '15–20%', targetCount: 9 },
+  { id: 'D3', title: 'Deploy & Manage Azure Compute', weightRange: '20–25%', targetCount: 12 },
+  { id: 'D4', title: 'Implement & Manage Virtual Networking', weightRange: '15–20%', targetCount: 10 },
+  { id: 'D5', title: 'Monitor & Maintain Azure Resources', weightRange: '10–15%', targetCount: 8 },
+];
+
+export const EXAM_TRACK_CONFIGS: Record<string, ExamTrackConfig> = {
+  'AZ-900': {
+    id: 'AZ-900',
+    shortTitle: 'AZ-900',
+    fullTitle: 'AZ-900 · Azure Fundamentals',
+    durationSeconds: AZ900_DURATION_SECONDS,
+    targetQuestions: AZ900_TARGET_QUESTIONS,
+    domains: AZ900_DOMAINS,
+  },
+  'AZ-104': {
+    id: 'AZ-104',
+    shortTitle: 'AZ-104',
+    fullTitle: 'AZ-104 · Azure Administrator',
+    durationSeconds: AZ104_DURATION_SECONDS,
+    targetQuestions: AZ104_TARGET_QUESTIONS,
+    domains: AZ104_DOMAINS,
+  },
+};
+
+export function getExamTrackConfig(trackId?: string | null): ExamTrackConfig {
+  if (trackId && EXAM_TRACK_CONFIGS[trackId]) {
+    return EXAM_TRACK_CONFIGS[trackId];
+  }
+  return EXAM_TRACK_CONFIGS['AZ-900'];
+}
 
 export type ExamDifficultyChoice = 'all' | 'easy' | 'hard';
 
@@ -38,7 +88,15 @@ export interface ExamAttemptState {
   lastCaseStudyIds: string[];
 }
 
-const ATTEMPT_STORAGE_KEY = 'prepstudio_exam_attempts_v1';
+export interface ExamTrackSummary {
+  trackId: string;
+  config: ExamTrackConfig;
+  totalCount: number;
+  easyCount: number;
+  hardCount: number;
+}
+
+const ATTEMPT_STORAGE_KEY = 'prepstudio_exam_attempts_v2';
 
 function readAllAttempts(): Record<string, ExamAttemptState> {
   try {
@@ -57,16 +115,17 @@ function writeAllAttempts(map: Record<string, ExamAttemptState>) {
   }
 }
 
-function attemptKey(moduleId: string, difficulty: ExamDifficultyChoice): string {
-  return `${moduleId}::${difficulty}`;
+function attemptKey(moduleId: string, difficulty: ExamDifficultyChoice, examTrack?: string | null): string {
+  return examTrack ? `${moduleId}::${examTrack}::${difficulty}` : `${moduleId}::${difficulty}`;
 }
 
 export function getOrInitAttemptState(
   moduleId: string,
-  difficulty: ExamDifficultyChoice
+  difficulty: ExamDifficultyChoice,
+  examTrack?: string | null
 ): ExamAttemptState {
   const map = readAllAttempts();
-  const key = attemptKey(moduleId, difficulty);
+  const key = attemptKey(moduleId, difficulty, examTrack);
   if (map[key]) return map[key];
   const initial: ExamAttemptState = {
     attemptNumber: 1,
@@ -84,11 +143,12 @@ export function getOrInitAttemptState(
 export function startNextAttemptState(
   moduleId: string,
   difficulty: ExamDifficultyChoice,
-  justServed: QAItem[]
+  justServed: QAItem[],
+  examTrack?: string | null
 ): ExamAttemptState {
   const map = readAllAttempts();
-  const key = attemptKey(moduleId, difficulty);
-  const prev = map[key] || getOrInitAttemptState(moduleId, difficulty);
+  const key = attemptKey(moduleId, difficulty, examTrack);
+  const prev = map[key] || getOrInitAttemptState(moduleId, difficulty, examTrack);
 
   const servedIds = justServed.map((q) => q.id);
   const nextVariants = { ...prev.lastVariantByGroup };
@@ -98,7 +158,7 @@ export function startNextAttemptState(
     if (q.caseStudy?.id) csSet.add(q.caseStudy.id);
   }
 
-  const mergedRecent = Array.from(new Set([...servedIds, ...prev.recentIds])).slice(0, 90);
+  const mergedRecent = Array.from(new Set([...servedIds, ...prev.recentIds])).slice(0, 100);
   const next: ExamAttemptState = {
     attemptNumber: prev.attemptNumber + 1,
     seed: ((prev.seed * 1664525 + 1013904223) >>> 0) ^ (Date.now() & 0xfffffff),
@@ -143,14 +203,51 @@ function hashString(str: string): number {
   return h >>> 0;
 }
 
-export function detectDifficultyCapabilities(mcqs: QAItem[]): {
+export function detectExamTracks(mcqs: QAItem[]): ExamTrackSummary[] {
+  const map = new Map<string, { total: number; easy: number; hard: number }>();
+  for (const q of mcqs) {
+    if (!q.examTrack) continue;
+    const cur = map.get(q.examTrack) || { total: 0, easy: 0, hard: 0 };
+    cur.total++;
+    if (q.difficultyLevel === 'easy') cur.easy++;
+    else cur.hard++;
+    map.set(q.examTrack, cur);
+  }
+  const order = ['AZ-900', 'AZ-104', 'AZ-400', 'AZ-305'];
+  const keys = Array.from(map.keys()).sort((a, b) => {
+    const ia = order.indexOf(a);
+    const ib = order.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
+
+  return keys.map((trackId) => {
+    const stats = map.get(trackId)!;
+    return {
+      trackId,
+      config: getExamTrackConfig(trackId),
+      totalCount: stats.total,
+      easyCount: stats.easy,
+      hardCount: stats.hard,
+    };
+  });
+}
+
+export function detectDifficultyCapabilities(
+  mcqs: QAItem[],
+  examTrack?: string | null
+): {
   hasLevels: boolean;
   easyCount: number;
   hardCount: number;
+  trackPoolCount: number;
 } {
+  const scoped = examTrack ? mcqs.filter((q) => q.examTrack === examTrack) : mcqs;
   let easyCount = 0;
   let hardCount = 0;
-  for (const q of mcqs) {
+  for (const q of scoped) {
     if (q.difficultyLevel === 'easy') easyCount++;
     else if (q.difficultyLevel === 'hard') hardCount++;
   }
@@ -158,30 +255,41 @@ export function detectDifficultyCapabilities(mcqs: QAItem[]): {
     hasLevels: easyCount > 0 && hardCount > 0,
     easyCount,
     hardCount,
+    trackPoolCount: scoped.length,
   };
 }
 
 /**
- * Selects a rotated exam slate for the active difficulty & attempt so retakes
- * prioritize unseen questions, rotate variantGroups into different question styles,
- * and select different split-pane Case Studies when available.
+ * Selects a rotated exam slate strictly for the active examTrack & difficulty
+ * so retakes prioritize unseen questions, rotate variantGroups into different
+ * question styles, and select different split-pane Case Studies when available.
  */
 export function buildExamSlate(
   allMcqs: QAItem[],
   difficulty: ExamDifficultyChoice,
-  attempt: ExamAttemptState
+  attempt: ExamAttemptState,
+  examTrack?: string | null
 ): PreparedExamQuestion[] {
+  const trackScoped = examTrack
+    ? allMcqs.filter((q) => q.examTrack === examTrack)
+    : allMcqs;
+
   const filtered =
     difficulty === 'all'
-      ? allMcqs
-      : allMcqs.filter((q) => (q.difficultyLevel || 'hard') === difficulty);
+      ? trackScoped
+      : trackScoped.filter((q) => (q.difficultyLevel || 'hard') === difficulty);
 
   const hasVariantOrMultiFormat = filtered.some(
-    (q) => q.variantGroup || q.caseStudy || q.questionType === 'reorder' || q.questionType === 'dropdown' || q.questionType === 'multi'
+    (q) =>
+      q.variantGroup ||
+      q.caseStudy ||
+      q.questionType === 'reorder' ||
+      q.questionType === 'dropdown' ||
+      q.questionType === 'multi'
   );
 
   // Preserve default behavior for standard single-mode roadmap quizzes
-  if (!hasVariantOrMultiFormat && difficulty === 'all') {
+  if (!hasVariantOrMultiFormat && difficulty === 'all' && !examTrack) {
     return filtered.map((item) => ({
       item,
       displayOptions: (item.options || []).map((o) => ({
@@ -194,13 +302,13 @@ export function buildExamSlate(
     }));
   }
 
+  const trackConfig = getExamTrackConfig(examTrack);
   const rng = createSeededRng(attempt.seed);
   const recentSet = new Set(attempt.recentIds);
   const lastSet = new Set(attempt.lastServedIds);
   const lastCsSet = new Set(attempt.lastCaseStudyIds);
 
-  // 1. Resolve variantGroups: only 1 representative variant per variantGroup per attempt,
-  // avoiding the previously served variant whenever alternates exist!
+  // 1. Resolve variantGroups: only 1 representative variant per variantGroup per attempt
   const variantGroups = new Map<string, QAItem[]>();
   const nonGrouped: QAItem[] = [];
   for (const q of filtered) {
@@ -274,9 +382,9 @@ export function buildExamSlate(
     rng
   );
 
-  // Official AZ-900 pattern: 45 stratified questions (12 D1 [27%] + 18 D2 [40%] + 15 D3 [33%])
+  // Official stratified exam pattern (AZ-900: 45 Qs across 3 domains; AZ-104: 50 Qs across 5 domains)
   const totalAvailable = csQuestions.length + tier1.length + tier2.length + tier3.length;
-  const targetTotal = Math.min(AZ900_TARGET_QUESTIONS, totalAvailable);
+  const targetTotal = Math.min(trackConfig.targetQuestions, totalAvailable);
   const needStandalone = Math.max(0, targetTotal - csQuestions.length);
   const orderedStandalone = [...tier1, ...tier2, ...tier3];
 
@@ -284,14 +392,22 @@ export function buildExamSlate(
   let pickedStandalone: QAItem[] = [];
 
   if (hasDomainTags) {
-    // Remaining domain quotas after counting included Case Study questions
-    const quotas: Record<'D1' | 'D2' | 'D3', number> = {
-      D1: Math.round((targetTotal * 12) / 45),
-      D2: Math.round((targetTotal * 18) / 45),
-      D3: Math.max(1, targetTotal - Math.round((targetTotal * 12) / 45) - Math.round((targetTotal * 18) / 45)),
-    };
+    const baseTotal = trackConfig.domains.reduce((acc, d) => acc + d.targetCount, 0) || targetTotal;
+    const quotas: Record<string, number> = {};
+    let allocated = 0;
+
+    trackConfig.domains.forEach((dom, idx) => {
+      if (idx === trackConfig.domains.length - 1) {
+        quotas[dom.id] = Math.max(1, targetTotal - allocated);
+      } else {
+        const qVal = Math.round((targetTotal * dom.targetCount) / baseTotal);
+        quotas[dom.id] = qVal;
+        allocated += qVal;
+      }
+    });
+
     for (const q of csQuestions) {
-      if (q.domainId && quotas[q.domainId] > 0) {
+      if (q.domainId && quotas[q.domainId] && quotas[q.domainId] > 0) {
         quotas[q.domainId]--;
       }
     }
@@ -308,14 +424,14 @@ export function buildExamSlate(
         : orderedStandalone;
 
     const chosenSet = new Set<string>();
-    for (const dom of ['D1', 'D2', 'D3'] as const) {
-      const domItems = prioritized.filter((q) => (q.domainId || 'D2') === dom);
+    for (const dom of trackConfig.domains) {
+      const domItems = prioritized.filter((q) => (q.domainId || trackConfig.domains[0].id) === dom.id);
       for (const q of domItems) {
-        if (quotas[dom] <= 0) break;
+        if ((quotas[dom.id] || 0) <= 0) break;
         if (!chosenSet.has(q.id)) {
           chosenSet.add(q.id);
           pickedStandalone.push(q);
-          quotas[dom]--;
+          quotas[dom.id]--;
         }
       }
     }

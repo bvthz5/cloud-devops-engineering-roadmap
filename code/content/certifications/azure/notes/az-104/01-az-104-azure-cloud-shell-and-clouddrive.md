@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Prerequisites for Azure administrators* (CLI, PowerShell, Cloud Shell & Persistent Script Workflows).
 
-![Azure Cloud Shell & CloudDrive Architecture](../../../../../assets/certifications/azure/05-az104-cloud-shell-architecture.jpg)
+![Azure Cloud Shell & CloudDrive Architecture](../../../../../../assets/certifications/azure/05-az104-cloud-shell-architecture.jpg)
 
 ---
 

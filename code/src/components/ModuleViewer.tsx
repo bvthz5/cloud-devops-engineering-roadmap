@@ -84,6 +84,7 @@ export function ModuleViewer({
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(defaultTab);
   const [selectedNoteIdx, setSelectedNoteIdx] = useState<number | 'all'>(0);
+  const [selectedNoteTrack, setSelectedNoteTrack] = useState<string>('ALL');
   const [studyMode, setStudyMode] = useState<StudyMode>('read');
   const [forceRevealAll, setForceRevealAll] = useState(false);
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
@@ -101,6 +102,7 @@ export function ModuleViewer({
   useEffect(() => {
     setActiveTab(defaultTab);
     setSelectedNoteIdx(0);
+    setSelectedNoteTrack('ALL');
     setSelectedDifficulty('All');
     setStatusFilter('all');
     setKeyword('');
@@ -116,6 +118,8 @@ export function ModuleViewer({
       const noteMatchIdx = notes.findIndex((n) => n.id === focusItemId);
       if (noteMatchIdx !== -1) {
         setActiveTab('notes');
+        const matchedTrack = notes[noteMatchIdx]?.track;
+        if (matchedTrack) setSelectedNoteTrack(matchedTrack);
         setSelectedNoteIdx(noteMatchIdx);
         matchedNote = true;
       } else {
@@ -213,47 +217,203 @@ export function ModuleViewer({
       : 0;
 
   const renderStudySections = (sections: StudySection[], allowSingleSelect: boolean) => {
-    const showSingle = allowSingleSelect && selectedNoteIdx !== 'all' && sections.length > 1;
-    const activeNote = showSingle ? sections[selectedNoteIdx as number] || sections[0] : null;
+    const trackGroups: { track: string; label: string; items: { sec: StudySection; origIdx: number }[] }[] = [];
+    const seenTrackMap = new Map<string, number>();
+
+    sections.forEach((sec, origIdx) => {
+      const tKey = sec.track || 'GENERAL';
+      const tLabel = sec.trackLabel || tKey;
+      if (!seenTrackMap.has(tKey)) {
+        seenTrackMap.set(tKey, trackGroups.length);
+        trackGroups.push({ track: tKey, label: tLabel, items: [] });
+      }
+      trackGroups[seenTrackMap.get(tKey)!].items.push({ sec, origIdx });
+    });
+
+    const hasMultipleTracks = allowSingleSelect && trackGroups.filter((g) => g.track !== 'GENERAL').length > 1;
+    const activeTrack =
+      hasMultipleTracks && selectedNoteTrack !== 'ALL' && seenTrackMap.has(selectedNoteTrack)
+        ? selectedNoteTrack
+        : 'ALL';
+
+    const visibleEntries =
+      activeTrack === 'ALL'
+        ? sections.map((sec, origIdx) => ({ sec, origIdx }))
+        : (trackGroups.find((g) => g.track === activeTrack)?.items || []);
+
+    const showSingle = allowSingleSelect && selectedNoteIdx !== 'all' && visibleEntries.length > 0;
+    const activeVisiblePos =
+      showSingle
+        ? Math.max(
+            0,
+            visibleEntries.findIndex((e) => e.origIdx === (selectedNoteIdx as number))
+          )
+        : -1;
+    const activeEntry = showSingle ? visibleEntries[activeVisiblePos] || visibleEntries[0] : null;
+    const activeNote = activeEntry ? activeEntry.sec : null;
+
+    const handleSelectTrack = (track: string) => {
+      setSelectedNoteTrack(track);
+      if (track === 'ALL') {
+        if (selectedNoteIdx === 'all') return;
+        setSelectedNoteIdx(0);
+      } else {
+        const grp = trackGroups.find((g) => g.track === track);
+        if (grp && grp.items.length > 0 && selectedNoteIdx !== 'all') {
+          setSelectedNoteIdx(grp.items[0].origIdx);
+        }
+      }
+    };
+
+    const getTrackBadgeClass = (track?: string, active = false) => {
+      if (active) return 'bg-white/20 text-white border-white/30';
+      if (track === 'AZ-104') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+      if (track === 'AZ-900') return 'bg-sky-50 text-sky-700 border-sky-200';
+      return 'bg-slate-100 text-slate-700 border-slate-200';
+    };
 
     return (
       <div className="space-y-5">
         {sections.length > 1 && allowSingleSelect && (
-          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+          <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-blue-600" />
-                <span>Lessons & Reference Sheets ({sections.length})</span>
+                <span>
+                  Lessons &amp; Reference Sheets ({visibleEntries.length}
+                  {activeTrack !== 'ALL' ? ` in ${activeTrack}` : ''})
+                </span>
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedNoteIdx((idx) => (idx === 'all' ? 0 : 'all'))}
+                onClick={() =>
+                  setSelectedNoteIdx((idx) =>
+                    idx === 'all' ? (visibleEntries[0]?.origIdx ?? 0) : 'all'
+                  )
+                }
                 className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
               >
                 {selectedNoteIdx === 'all' ? 'Focus Single Lesson' : 'View All Combined'}
               </button>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {sections.map((sec, idx) => {
-                const isActive = selectedNoteIdx === idx;
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    onClick={() => setSelectedNoteIdx(idx)}
-                    className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border text-left whitespace-normal max-w-full ${
-                      isActive
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span className="font-mono mr-1.5 opacity-75">{String(idx + 1).padStart(2, '0')}</span>
-                    {sec.title}
-                  </button>
-                );
-              })}
-            </div>
+            {hasMultipleTracks && (
+              <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => handleSelectTrack('ALL')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                    activeTrack === 'ALL'
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  All Notes ({sections.length})
+                </button>
+                {trackGroups
+                  .filter((g) => g.track !== 'GENERAL')
+                  .map((grp) => {
+                    const isTrackSelected = activeTrack === grp.track;
+                    const activeColor =
+                      grp.track === 'AZ-104'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                        : 'bg-blue-600 text-white border-blue-600 shadow-2xs';
+                    return (
+                      <button
+                        key={grp.track}
+                        type="button"
+                        onClick={() => handleSelectTrack(grp.track)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                          isTrackSelected
+                            ? activeColor
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {grp.label} ({grp.items.length})
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
+
+            {hasMultipleTracks ? (
+              <div className="space-y-4">
+                {trackGroups
+                  .filter((grp) => activeTrack === 'ALL' || grp.track === activeTrack)
+                  .map((grp, grpIdx) => {
+                    const headerAccent =
+                      grp.track === 'AZ-104'
+                        ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+                        : 'text-blue-700 bg-blue-50 border-blue-200';
+                    const activeBtnColor =
+                      grp.track === 'AZ-104'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                        : 'bg-blue-600 text-white border-blue-600 shadow-2xs';
+                    return (
+                      <div
+                        key={grp.track}
+                        className={grpIdx > 0 ? 'pt-3 border-t border-slate-200/80 space-y-2.5' : 'space-y-2.5'}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider border ${headerAccent}`}
+                          >
+                            {grp.label}
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-400">
+                            {grp.items.length} Notes
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {grp.items.map(({ sec, origIdx }, localIdx) => {
+                            const isActive = selectedNoteIdx === origIdx;
+                            return (
+                              <button
+                                key={sec.id}
+                                type="button"
+                                onClick={() => setSelectedNoteIdx(origIdx)}
+                                className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border text-left whitespace-normal max-w-full ${
+                                  isActive
+                                    ? activeBtnColor
+                                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                                }`}
+                              >
+                                <span className="font-mono mr-1.5 opacity-75">
+                                  {String(localIdx + 1).padStart(2, '0')}
+                                </span>
+                                {sec.title}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {sections.map((sec, idx) => {
+                  const isActive = selectedNoteIdx === idx;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => setSelectedNoteIdx(idx)}
+                      className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border text-left whitespace-normal max-w-full ${
+                        isActive
+                          ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="font-mono mr-1.5 opacity-75">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      {sec.title}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -261,10 +421,19 @@ export function ModuleViewer({
           <article className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-6 lg:p-8 shadow-[0_1px_3px_rgba(15,23,42,0.03)] space-y-5 min-w-0">
             <div className="pb-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
-                  Lesson {(selectedNoteIdx as number) + 1} of {sections.length}
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeNote.track && (
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${getTrackBadgeClass(activeNote.track)}`}
+                    >
+                      {activeNote.track}
+                    </span>
+                  )}
+                  <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
+                    Lesson {activeVisiblePos + 1} of {visibleEntries.length}
+                  </span>
                 </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
                   {activeNote.title}
                 </h2>
               </div>
@@ -272,8 +441,11 @@ export function ModuleViewer({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={(selectedNoteIdx as number) <= 0}
-                  onClick={() => setSelectedNoteIdx((i) => Math.max(0, (i as number) - 1))}
+                  disabled={activeVisiblePos <= 0}
+                  onClick={() => {
+                    const prev = visibleEntries[Math.max(0, activeVisiblePos - 1)];
+                    if (prev) setSelectedNoteIdx(prev.origIdx);
+                  }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
@@ -281,10 +453,12 @@ export function ModuleViewer({
                 </button>
                 <button
                   type="button"
-                  disabled={(selectedNoteIdx as number) >= sections.length - 1}
-                  onClick={() =>
-                    setSelectedNoteIdx((i) => Math.min(sections.length - 1, (i as number) + 1))
-                  }
+                  disabled={activeVisiblePos >= visibleEntries.length - 1}
+                  onClick={() => {
+                    const next =
+                      visibleEntries[Math.min(visibleEntries.length - 1, activeVisiblePos + 1)];
+                    if (next) setSelectedNoteIdx(next.origIdx);
+                  }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Next
@@ -296,7 +470,7 @@ export function ModuleViewer({
             <MarkdownContent markdown={activeNote.markdown} />
           </article>
         ) : (
-          sections.map((sec, idx) => (
+          visibleEntries.map(({ sec }, idx) => (
             <article
               key={sec.id}
               id={`q-${sec.id}`}
@@ -304,10 +478,19 @@ export function ModuleViewer({
             >
               <div className="pb-3 border-b border-slate-100 flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
-                    Part {idx + 1}
-                  </span>
-                  <h2 className="text-xl font-bold text-slate-900 mt-0.5">{sec.title}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {sec.track && (
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${getTrackBadgeClass(sec.track)}`}
+                      >
+                        {sec.track}
+                      </span>
+                    )}
+                    <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider">
+                      Part {idx + 1}
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-bold text-slate-900 mt-1">{sec.title}</h2>
                 </div>
               </div>
               <MarkdownContent markdown={sec.markdown} />

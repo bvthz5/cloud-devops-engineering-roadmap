@@ -2,7 +2,7 @@
 
 > **Certification Classification:** **Exam AZ-104: Microsoft Azure Administrator** — *Domain 1: Manage Azure identities and governance (20–25%)* — *Manage Microsoft Entra ID users and groups* (Users, Bulk CSV operations, Dynamic & M365 Groups, Administrative Units, B2B External Guests, Group-Based Licensing, Self-Service Password Reset `SSPR`).
 
-![AZ-104 Identity and Governance: Entra ID, RBAC and Azure Policy](../../../../../assets/certifications/azure/14-az104-entra-id-rbac-governance.jpg)
+![AZ-104 Identity and Governance: Entra ID, RBAC and Azure Policy](../../../../../../assets/certifications/azure/14-az104-entra-id-rbac-governance.jpg)
 
 ---
 
