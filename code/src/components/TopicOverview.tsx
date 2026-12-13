@@ -313,7 +313,11 @@ export function TopicOverview({
 
                   <div className="text-right">
                     <div className="text-xs font-semibold text-slate-800 tabular-nums">
-                      {mod.questionCount > 0 ? `${mod.questionCount} Q&As` : `${mod.noteCount || 0} Notes`}
+                      {mod.questionCount > 0
+                        ? `${mod.questionCount} Q&As`
+                        : (mod.scenarioCount || 0) > 0 && (mod.noteCount || 0) === 0
+                        ? `${mod.scenarioCount} Scenarios`
+                        : `${mod.noteCount || 0} Notes`}
                     </div>
                     {mod.questionCount > 0 && (
                       <div className="text-[11px] text-slate-400 tabular-nums">

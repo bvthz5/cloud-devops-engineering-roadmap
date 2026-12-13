@@ -5,6 +5,7 @@ import {
   Terminal,
   Layers,
   Flame,
+  Network,
   CheckCircle2,
   Bookmark,
   ArrowRight,
@@ -39,6 +40,8 @@ function TopicBadgeIcon({ icon }: { icon: string }) {
       return <Terminal className={`${cls} text-emerald-600`} />;
     case 'flame':
       return <Flame className={`${cls} text-rose-600`} />;
+    case 'network':
+      return <Network className={`${cls} text-indigo-600`} />;
     default:
       return <Layers className={`${cls} text-slate-600`} />;
   }

@@ -182,6 +182,24 @@ function parseMarkdownQA(rawMd, defaultKind = 'qa') {
 
   let activeItem = null;
   let activeBodyLines = [];
+  let pendingRefSection = null;
+
+  const flushPendingRef = () => {
+    if (!pendingRefSection) return;
+    const body = cleanAnswerBody(pendingRefSection.lines.join('\n'));
+    if (body.length > 40) {
+      items.push({
+        id: `item-${items.length + 1}`,
+        number: 'Cheat Sheet',
+        question: pendingRefSection.title,
+        difficulty: 'Rapid-Fire',
+        section: pendingRefSection.title,
+        kind: defaultKind === 'scenario' ? 'scenario' : 'reference',
+        answerMarkdown: body,
+      });
+    }
+    pendingRefSection = null;
+  };
 
   const flushActive = () => {
     if (!activeItem) return;
@@ -222,12 +240,14 @@ function parseMarkdownQA(rawMd, defaultKind = 'qa') {
     if (/^```/.test(line.trim())) {
       inFence = !inFence;
       if (activeItem) activeBodyLines.push(line);
+      else if (pendingRefSection) pendingRefSection.lines.push(line);
       else introLines.push(line);
       continue;
     }
 
     if (inFence) {
       if (activeItem) activeBodyLines.push(line);
+      else if (pendingRefSection) pendingRefSection.lines.push(line);
       else introLines.push(line);
       continue;
     }
@@ -242,6 +262,7 @@ function parseMarkdownQA(rawMd, defaultKind = 'qa') {
       line.match(/^(\d+)\.\s+\*\*(.+?)\*\*\s*$/);
 
     if (qHeading || qWordHeading || numHeading || qBold || scenHeading || rapidItem) {
+      pendingRefSection = null;
       flushActive();
       let number = '';
       let question = '';
@@ -290,19 +311,22 @@ function parseMarkdownQA(rawMd, defaultKind = 'qa') {
     }
 
     if (h2) {
-      const label = h2[1].replace(/^[🚀🐳🐧🌿📘🛠️📋🎯📌⚡🟢🟡🔴\s]+/, '').trim();
+      const label = h2[1].replace(/^[🚀🐳🐧🌿📘🛠️📋🎯📌⚡🔌🟢🟡🔴\s]+/u, '').trim();
       flushActive();
+      flushPendingRef();
       currentSection = label;
       currentSubSection = '';
-      if (!activeItem && items.length === 0) {
+      if (items.length > 0 && /cheat\s*sheet|recall\s*drill|port\s*numbers/i.test(label)) {
+        pendingRefSection = { title: label, lines: [] };
+      } else if (!activeItem && items.length === 0) {
         introLines.push(line);
       }
       continue;
     }
 
     if (h3) {
-      const label = h3[1].replace(/^[🚀🐳🐧🌿📘🛠️📋🎯📌⚡🟢🟡🔴🚨🔬🛠️💻🗣️\s]+/, '').trim();
-      if (activeItem && /^(The Production|Root Cause|Step-by-Step|Exact Diagnostic|Ideal Interview|Interview Question|Answer|Why|Alternatives|Common Mistakes|Follow-Up|What the Interviewer)/i.test(label)) {
+      const label = h3[1].replace(/^[🚀🐳🐧🌿📘🛠️📋🎯📌⚡🔌🔍🟢🟡🔴🚨🔬🛠️💻🗣️\s]+/u, '').trim();
+      if (activeItem && /^(The Production|Root Cause|Step-by-Step|Exact Diagnostic|Command & Flag Breakdown|Command Breakdown|Ideal Interview|Interview Question|Answer|Why|Alternatives|Common Mistakes|Follow-Up|What the Interviewer)/i.test(label)) {
         activeBodyLines.push(line);
         continue;
       }
@@ -315,12 +339,15 @@ function parseMarkdownQA(rawMd, defaultKind = 'qa') {
 
     if (activeItem) {
       activeBodyLines.push(line);
+    } else if (pendingRefSection) {
+      pendingRefSection.lines.push(line);
     } else if (items.length === 0) {
       introLines.push(line);
     }
   }
 
   flushActive();
+  flushPendingRef();
 
   const cleanIntro = stripTrailingNavTable(
     introLines
@@ -623,8 +650,12 @@ function processMarkdownSource({
 
   if (items.length === 0) return [];
 
-  const rawSlug = `${collectionId}-${topicId}-${slugify(title)}-${shortHash(relPath)}`;
-  const slug = rawSlug.slice(0, 100);
+  const hashSuffix = shortHash(relPath);
+  const rawSlug = `${collectionId}-${topicId}-${slugify(title)}-${hashSuffix}`;
+  const slug =
+    (collectionId === 'networking-qa' || collectionId === 'scenarios') && rawSlug.length > 100
+      ? `${rawSlug.slice(0, 93)}-${hashSuffix}`
+      : rawSlug.slice(0, 100);
   const difficulties = Array.from(new Set(items.map((i) => i.difficulty)));
   const taggedItems = items.map((item) => ({ ...item, _sourcePath: relPath }));
 
@@ -931,15 +962,16 @@ function main() {
   const collections = [];
   const searchIndex = [];
 
-  // 1. Core Interview Banks (02_Questions)
+  // 1. Core Interview Banks (02_Questions) — Scenario modules moved into Scenario-Based collection
   const qBankRoot = path.join(REPO_ROOT, '02_Questions');
   const coreTopics = [];
+  const coreBankScenarioModules = [];
   if (fs.existsSync(qBankRoot)) {
     const topicDirs = fs.readdirSync(qBankRoot, { withFileTypes: true }).filter((d) => d.isDirectory());
     const topicMetaMap = {
       docker: { title: 'Docker Interview Bank', description: 'Complete Docker Engine, Images, Containers, Networking, Compose, Security & Troubleshooting Q&As', icon: 'container' },
-      git: { title: 'Git Interview Bank', description: 'Git Internals, Branching, Rebasing, Conflict Resolution, Workflows & Scenarios', icon: 'git-branch' },
-      linux: { title: 'Linux Interview Bank', description: 'Linux Kernel, File Systems, Permissions, Processes, Systemd, Networking & Triage', icon: 'terminal' },
+      git: { title: 'Git Interview Bank', description: 'Git Internals, Branching, Rebasing, Conflict Resolution & Workflows Q&As', icon: 'git-branch' },
+      linux: { title: 'Linux Interview Bank', description: 'Linux Kernel, File Systems, Permissions, Processes, Systemd, Networking & Triage Q&As', icon: 'terminal' },
     };
 
     for (const dir of topicDirs) {
@@ -953,13 +985,30 @@ function main() {
       const modules = [];
       files.forEach((f, idx) => {
         const lower = path.basename(f).toLowerCase();
-        const kind = lower.includes('scenario') || lower.includes('troubleshooting') ? 'scenario' : 'qa';
+        if (lower.includes('scenario')) {
+          const mods = processMarkdownSource({
+            collectionId: 'scenarios',
+            topicId: '23-core-bank-production-scenarios-docker-git-linux',
+            topicTitle: '23 — Core Bank Production Scenarios (Docker, Git & Linux)',
+            filePath: f,
+            moduleTitleOverride: `${cleanDisplayTitle(dir.name)} — ${cleanDisplayTitle(path.basename(f))}`,
+            kind: 'scenario',
+            order: coreBankScenarioModules.length + 1,
+          });
+          for (const m of mods) {
+            searchIndex.push(...m.searchEntries);
+            const { searchEntries: _, ...cleanMod } = m;
+            coreBankScenarioModules.push(cleanMod);
+          }
+          return;
+        }
+
         const mods = processMarkdownSource({
           collectionId: 'core-banks',
           topicId,
           topicTitle: meta.title,
           filePath: f,
-          kind,
+          kind: 'qa',
           order: idx + 1,
         });
         for (const m of mods) {
@@ -1012,9 +1061,11 @@ function main() {
     topics: coreTopics,
   });
 
-  // 2. All 24 Stages of Cloud & DevOps Roadmap (01_roadmap)
+  // 2. Cloud & DevOps Roadmap Stages 01–23 (Stage 24 separated into its own sidebar section)
   const roadmapRoot = path.join(REPO_ROOT, '01_roadmap');
   const roadmapTopics = [];
+  const scenarioTopics = [];
+
   if (fs.existsSync(roadmapRoot)) {
     const stageDirs = fs
       .readdirSync(roadmapRoot, { withFileTypes: true })
@@ -1025,54 +1076,89 @@ function main() {
       const stagePath = path.join(roadmapRoot, stage.name);
       const topicId = slugify(stage.name);
       const isStage24 = stage.name.startsWith('24');
-      const modules = [];
 
       if (isStage24) {
-        const files = collectFilesRecursive(stagePath, (_full, name) =>
-          name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
-        );
-        files.forEach((f, idx) => {
-          const relFromStage = path.relative(stagePath, f).replace(/\\/g, '/');
-          const parentFolder = path.dirname(relFromStage);
-          const parentLabel = parentFolder && parentFolder !== '.' ? cleanDisplayTitle(path.basename(parentFolder)) : '';
-          const fileLabel = cleanDisplayTitle(path.basename(f));
-          const modTitle = parentLabel ? `${parentLabel} — ${fileLabel}` : fileLabel;
-
-          const mods = processMarkdownSource({
-            collectionId: 'roadmap',
-            topicId,
-            topicTitle: stage.name,
-            filePath: f,
-            moduleTitleOverride: modTitle,
-            kind: 'scenario',
-            order: idx + 1,
-          });
-          for (const m of mods) {
-            searchIndex.push(...m.searchEntries);
-            const { searchEntries: _, ...cleanMod } = m;
-            modules.push(cleanMod);
-          }
-        });
-      } else {
-        const subDirs = fs
+        const stageRel = path.relative(REPO_ROOT, stagePath).replace(/\\/g, '/');
+        const domainDirs = fs
           .readdirSync(stagePath, { withFileTypes: true })
           .filter((d) => d.isDirectory())
           .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
-        subDirs.forEach((sub, idx) => {
-          const mod = processRoadmapSubModule({
-            topicId,
-            topicTitle: stage.name,
-            subDirPath: path.join(stagePath, sub.name),
-            order: idx + 1,
+        domainDirs.forEach((domDir) => {
+          const domPath = path.join(stagePath, domDir.name);
+          const domTopicId = slugify(domDir.name);
+          const domTitle = domDir.name.replace(/^(\d+)-/, '$1 — ').replace(/-/g, ' ');
+          const domFiles = collectFilesRecursive(domPath, (_full, name) =>
+            name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
+          );
+
+          const domModules = [];
+          domFiles.forEach((f, idx) => {
+            const fileLabel = cleanDisplayTitle(path.basename(f));
+            const mods = processMarkdownSource({
+              collectionId: 'scenarios',
+              topicId: domTopicId,
+              topicTitle: domTitle,
+              filePath: f,
+              moduleTitleOverride: fileLabel,
+              kind: 'scenario',
+              order: idx + 1,
+            });
+            for (const m of mods) {
+              searchIndex.push(...m.searchEntries);
+              const { searchEntries: _, ...cleanMod } = m;
+              domModules.push(cleanMod);
+            }
           });
-          if (mod) {
-            searchIndex.push(...mod.searchEntries);
-            const { searchEntries: _, ...cleanMod } = mod;
-            modules.push(cleanMod);
+
+          if (domModules.length > 0) {
+            const domTopicUrl = `#/topic/scenarios/${encodeURIComponent(domTopicId)}`;
+            const domRel = path.relative(REPO_ROOT, domPath).replace(/\\/g, '/');
+            registerRoute(domRel, domTopicUrl);
+            registerRoute(`${domRel}/README.md`, domTopicUrl);
+
+            scenarioTopics.push({
+              id: domTopicId,
+              title: domTitle,
+              description: `Production incidents, architecture scaling, security recovery & rapid-fire drills for ${domTitle}`,
+              icon: 'flame',
+              overviewFile: '',
+              moduleCount: domModules.length,
+              questionCount: domModules.reduce((acc, m) => acc + m.questionCount, 0),
+              noteCount: 0,
+              mcqCount: domModules.reduce((acc, m) => acc + (m.mcqCount || 0), 0),
+              modules: domModules,
+            });
           }
         });
+
+        if (scenarioTopics.length > 0) {
+          const firstTopicUrl = `#/topic/scenarios/${encodeURIComponent(scenarioTopics[0].id)}`;
+          registerRoute(stageRel, firstTopicUrl);
+          registerRoute(`${stageRel}/README.md`, firstTopicUrl);
+        }
+        continue;
       }
+
+      const modules = [];
+      const subDirs = fs
+        .readdirSync(stagePath, { withFileTypes: true })
+        .filter((d) => d.isDirectory())
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+      subDirs.forEach((sub, idx) => {
+        const mod = processRoadmapSubModule({
+          topicId,
+          topicTitle: stage.name,
+          subDirPath: path.join(stagePath, sub.name),
+          order: idx + 1,
+        });
+        if (mod) {
+          searchIndex.push(...mod.searchEntries);
+          const { searchEntries: _, ...cleanMod } = mod;
+          modules.push(cleanMod);
+        }
+      });
 
       if (modules.length > 0) {
         const topicUrl = `#/topic/roadmap/${encodeURIComponent(topicId)}`;
@@ -1094,10 +1180,8 @@ function main() {
         roadmapTopics.push({
           id: topicId,
           title: stage.name,
-          description: isStage24
-            ? '200 Production incidents, triage drills, and candidate verbal pitches across 20 domains'
-            : `Complete study notes, scenarios, troubleshooting, interview Q&As, and interactive quizzes for ${stage.name}`,
-          icon: isStage24 ? 'flame' : 'layers',
+          description: `Complete study notes, scenarios, troubleshooting, interview Q&As, and interactive quizzes for ${stage.name}`,
+          icon: 'layers',
           overviewFile,
           moduleCount: modules.length,
           questionCount: modules.reduce((acc, m) => acc + m.questionCount, 0),
@@ -1114,10 +1198,163 @@ function main() {
 
   collections.push({
     id: 'roadmap',
-    title: 'Cloud & DevOps Roadmap (All 24 Stages)',
+    title: 'Cloud & DevOps Roadmap (Stages 01–23)',
     subtitle: 'Full technical study notes, directory/port references, scenarios, interview Q&As, and interactive quizzes',
     topics: roadmapTopics,
   });
+
+  // Include supplemental website-only scenario domains (Domains 21–22: Testing/QA & Web/Messaging/Build Tools)
+  const extraScenariosRoot = path.join(CODE_ROOT, 'content', 'scenarios-qa');
+  if (fs.existsSync(extraScenariosRoot)) {
+    const extraDomainDirs = fs
+      .readdirSync(extraScenariosRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+    for (const domDir of extraDomainDirs) {
+      const domPath = path.join(extraScenariosRoot, domDir.name);
+      const domTopicId = slugify(domDir.name);
+      const domTitle = domDir.name.replace(/^(\d+)-/, '$1 — ').replace(/-/g, ' ');
+      const domFiles = collectFilesRecursive(domPath, (_full, name) =>
+        name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
+      );
+
+      const domModules = [];
+      domFiles.forEach((f, idx) => {
+        const fileLabel = cleanDisplayTitle(path.basename(f));
+        const mods = processMarkdownSource({
+          collectionId: 'scenarios',
+          topicId: domTopicId,
+          topicTitle: domTitle,
+          filePath: f,
+          moduleTitleOverride: fileLabel,
+          kind: 'scenario',
+          order: idx + 1,
+        });
+        for (const m of mods) {
+          searchIndex.push(...m.searchEntries);
+          const { searchEntries: _, ...cleanMod } = m;
+          domModules.push(cleanMod);
+        }
+      });
+
+      if (domModules.length > 0) {
+        scenarioTopics.push({
+          id: domTopicId,
+          title: domTitle,
+          description: `Production incidents, architecture scaling, security recovery & rapid-fire drills for ${domTitle}`,
+          icon: 'flame',
+          overviewFile: '',
+          moduleCount: domModules.length,
+          questionCount: domModules.reduce((acc, m) => acc + m.questionCount, 0),
+          noteCount: 0,
+          mcqCount: 0,
+          modules: domModules,
+        });
+      }
+    }
+  }
+
+  if (coreBankScenarioModules.length > 0) {
+    scenarioTopics.push({
+      id: '23-core-bank-production-scenarios-docker-git-linux',
+      title: '23 — Core Bank Production Scenarios (Docker, Git & Linux)',
+      description: '75 real-world Docker, Git, and Linux production troubleshooting scenarios with root cause & CLI fixes',
+      icon: 'flame',
+      overviewFile: '',
+      moduleCount: coreBankScenarioModules.length,
+      questionCount: coreBankScenarioModules.reduce((acc, m) => acc + m.questionCount, 0),
+      noteCount: 0,
+      mcqCount: 0,
+      modules: coreBankScenarioModules,
+    });
+  }
+
+  if (scenarioTopics.length > 0) {
+    scenarioTopics.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }));
+    collections.push({
+      id: 'scenarios',
+      title: 'Scenario-Based Interview Questions & Answers',
+      subtitle: 'Complete basic-to-senior, production, RHCSA, NGINX, Redis, testing, and multi-tool scenarios with command/flag explanations',
+      topics: scenarioTopics,
+    });
+  }
+
+  // 3. Website-Only Q&A Sections (code/content/networking-qa) grouped by Phase 01–11
+  const networkingQaRoot = path.join(CODE_ROOT, 'content', 'networking-qa');
+  const phaseDefinitions = [
+    { min: 1, max: 12, id: 'phase-01-computer-networking', title: 'Phase 01 — Computer Networking', description: 'Chapters 01–12 · Foundational networking, IP addressing, subnetting, routing, NAT & troubleshooting', icon: 'network' },
+    { min: 13, max: 20, id: 'phase-02-ssh-and-network-security', title: 'Phase 02 — SSH & Network Security', description: 'Chapters 13–20 · Secure remote access, SSH keys/tunnels, Linux firewalls & VPNs', icon: 'network' },
+    { min: 21, max: 27, id: 'phase-03-linux-system-administration', title: 'Phase 03 — Linux System Administration', description: 'Chapters 21–27 · Master Linux fundamentals, permissions, processes, boot, storage & monitoring', icon: 'terminal' },
+    { min: 28, max: 31, id: 'phase-04-programming-and-automation', title: 'Phase 04 — Programming & Automation', description: 'Chapters 28–31 · Bash scripting, Python for DevOps, task scheduling & Git/GitHub', icon: 'terminal' },
+    { min: 32, max: 35, id: 'phase-05-web-servers-and-app-infra', title: 'Phase 05 — Web Servers & App Infra', description: 'Chapters 32–35 · HTTP/HTTPS/TLS, NGINX/Apache reverse proxies, app deployment & databases', icon: 'layers' },
+    { min: 36, max: 39, id: 'phase-06-containers-and-cicd', title: 'Phase 06 — Containers & CI/CD', description: 'Chapters 36–39 · Docker containerization, CI/CD engineering, GitHub Actions & Azure DevOps', icon: 'container' },
+    { min: 40, max: 42, id: 'phase-07-iac-and-config-management', title: 'Phase 07 — IaC & Config Management', description: 'Chapters 40–42 · Terraform, Ansible & advanced infrastructure automation', icon: 'layers' },
+    { min: 43, max: 45, id: 'phase-08-cloud-computing', title: 'Phase 08 — Cloud Computing', description: 'Chapters 43–45 · Cloud fundamentals, Microsoft Azure & Amazon Web Services (AWS)', icon: 'layers' },
+    { min: 46, max: 49, id: 'phase-09-kubernetes-and-orchestration', title: 'Phase 09 — Kubernetes & Orchestration', description: 'Chapters 46–49 · Kubernetes control plane, workloads, storage, networking, Helm & operations', icon: 'container' },
+    { min: 50, max: 56, id: 'phase-10-security-observability-sre', title: 'Phase 10 — Security, Observability & SRE', description: 'Chapters 50–56 · DevSecOps, monitoring, SRE, microservices, GitOps, service mesh & platform engineering', icon: 'layers' },
+    { min: 57, max: 62, id: 'phase-11-practical-production-projects', title: 'Phase 11 — Practical Production Projects', description: 'Chapters 57–62 · End-to-end Linux, Azure, CI/CD, Kubernetes, DevSecOps & IDP labs', icon: 'flame' },
+  ];
+
+  const networkingTopics = [];
+  if (fs.existsSync(networkingQaRoot)) {
+    const chapterFiles = collectFilesRecursive(
+      networkingQaRoot,
+      (_full, name) => name.toLowerCase().endsWith('.md') && name.toLowerCase() !== 'readme.md'
+    );
+
+    const phaseBuckets = phaseDefinitions.map((p) => ({ ...p, modules: [] }));
+
+    chapterFiles.forEach((f, idx) => {
+      const base = path.basename(f);
+      const numMatch = base.match(/^(\d+)/);
+      const chNum = numMatch ? Number(numMatch[1]) : idx + 1;
+      const bucket = phaseBuckets.find((p) => chNum >= p.min && chNum <= p.max) || phaseBuckets[0];
+
+      const raw = fs.readFileSync(f, 'utf8');
+      const chapterTitle = extractTitle(raw, cleanDisplayTitle(base));
+      const mods = processMarkdownSource({
+        collectionId: 'networking-qa',
+        topicId: bucket.id,
+        topicTitle: bucket.title,
+        filePath: f,
+        moduleTitleOverride: chapterTitle,
+        kind: 'qa',
+        order: chNum,
+      });
+
+      for (const m of mods) {
+        searchIndex.push(...m.searchEntries);
+        const { searchEntries: _, ...cleanMod } = m;
+        bucket.modules.push(cleanMod);
+      }
+    });
+
+    for (const bucket of phaseBuckets) {
+      if (bucket.modules.length === 0) continue;
+      networkingTopics.push({
+        id: bucket.id,
+        title: bucket.title,
+        description: bucket.description,
+        icon: bucket.icon,
+        overviewFile: '',
+        moduleCount: bucket.modules.length,
+        questionCount: bucket.modules.reduce((acc, m) => acc + m.questionCount, 0),
+        noteCount: 0,
+        mcqCount: bucket.modules.reduce((acc, m) => acc + (m.mcqCount || 0), 0),
+        modules: bucket.modules,
+      });
+    }
+  }
+
+  if (networkingTopics.length > 0) {
+    collections.push({
+      id: 'networking-qa',
+      title: 'DevOps & Cloud Q&A (62 Chapters)',
+      subtitle: 'Complete 11-Phase Question & Answer Curriculum covering Networking, Linux, Automation, Cloud & Kubernetes',
+      topics: networkingTopics,
+    });
+  }
 
   const totalTopics = collections.reduce((a, c) => a + c.topics.length, 0);
   const totalModules = collections.reduce((a, c) => a + c.topics.reduce((b, t) => b + t.modules.length, 0), 0);
