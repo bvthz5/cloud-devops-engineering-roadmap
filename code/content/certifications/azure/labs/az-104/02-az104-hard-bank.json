@@ -2573,6 +2573,1317 @@
       ],
       "correctOption": "A",
       "answerMarkdown": "**Two Sharp AZ-104 Alerting Distinctions:**\n1. **Stateful (`Automatically resolve alerts = Checked`)** fires **once** when entering `Fired` and once when returning to `Resolved`; **Stateless (`Unchecked`)** fires repeatedly on every evaluation cycle while the condition holds!\n2. **Azure Service Health** alerts on subscription-relevant **Service Issues (regional outages)**, **Planned Maintenance**, and **Health Advisories** — whereas **Resource Health** reports the current/past health of individual resources (like a single VM reboot), and **Azure Advisor** provides optimization recommendations, not real-time outage alerting!"
+    },
+    {
+      "id": "az104-hard-54",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Azure Policy AuditIfNotExists vs DeployIfNotExists & Remediation",
+      "questionType": "single",
+      "question": "You assign a built-in Azure Policy with the **`DeployIfNotExists`** effect at the subscription scope to enable diagnostic settings on all Storage Accounts. You create a System-Assigned Managed Identity for the policy assignment, which automatically receives the **`Contributor`** role on the subscription. Two hours later, **new** Storage Accounts have diagnostic settings deployed automatically, but **40 pre-existing** Storage Accounts remain `Non-compliant` with no diagnostic settings. Why, and what is the minimal fix?",
+      "options": [
+        {
+          "key": "A",
+          "text": "`DeployIfNotExists` only evaluates **newly created or updated** resources automatically; you must create a **Policy Remediation Task** for the 40 existing Storage Accounts (and ensure the policy Managed Identity has any required `roleDefinitionIds`, such as `Monitoring Contributor` / `Log Analytics Contributor`)."
+        },
+        {
+          "key": "B",
+          "text": "Change the policy effect from `DeployIfNotExists` to `AuditIfNotExists` because `AuditIfNotExists` automatically deploys missing diagnostic settings onto existing resources."
+        },
+        {
+          "key": "C",
+          "text": "Assign `User Access Administrator` to the policy Managed Identity; `DeployIfNotExists` never remediates existing resources until RBAC write permissions are granted."
+        },
+        {
+          "key": "D",
+          "text": "Delete and recreate the 40 existing Storage Accounts because Azure Policy Remediation Tasks only support `Modify` effects, not `DeployIfNotExists`."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **`DeployIfNotExists` Timing:** Automatically triggers on **new or updated** resource deployments (`PUT`/`PATCH`) after the assignment, but **never retroactively** modifies pre-existing resources until you run a **Remediation Task**.\n- **`AuditIfNotExists`:** Only flags compliance state (`Non-compliant`) — it never deploys or modifies anything.\n- **Managed Identity:** The assignment Managed Identity must hold the exact `roleDefinitionIds` declared in the policy definition (e.g., `Monitoring Contributor` / `Log Analytics Contributor`) to execute the remediation ARM deployment."
+    },
+    {
+      "id": "az104-hard-55",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Subscription Transfer & Entra Tenant Change Impacts",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Contoso acquires a subsidiary and transfers subscription `sub-acq-01` from the subsidiary's Microsoft Entra tenant (`tenant-old`) into Contoso's primary Entra tenant (`tenant-contoso`). Which **THREE** impacts occur immediately after the subscription directory transfer completes? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "All **existing Azure RBAC role assignments** (users, groups, service principals, and Managed Identities from `tenant-old`) are **removed** and must be recreated in `tenant-contoso`."
+        },
+        {
+          "key": "B",
+          "text": "All **Azure Key Vaults** inside `sub-acq-01` retain their old `tenantId` property and old access policies/RBAC bindings, causing access failures until you update each vault's `tenantId` to `tenant-contoso` and re-create access policies/RBAC."
+        },
+        {
+          "key": "C",
+          "text": "**System-Assigned and User-Assigned Managed Identities** on VMs and App Services inside `sub-acq-01` **lose their Entra identity bindings** and must be disabled/re-enabled or recreated in `tenant-contoso`."
+        },
+        {
+          "key": "D",
+          "text": "All running Virtual Machines and Azure SQL Databases inside `sub-acq-01` are **stopped and deallocated** automatically during the directory transfer."
+        },
+        {
+          "key": "E",
+          "text": "All **Custom RBAC Role definitions** in `sub-acq-01` are automatically migrated and re-assigned to the matching UPNs in `tenant-contoso`."
+        },
+        {
+          "key": "F",
+          "text": "Virtual Network Peering between `sub-acq-01` and on-premises ExpressRoute circuits is permanently deleted."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "Changing a subscription's Entra ID directory (`tenantId`) is one of the highest-impact governance operations on AZ-104:\n1. **RBAC Wiped:** All role assignments, custom roles referencing old tenant scopes, and Classic Administrators are removed (only the user performing the transfer or the Account Admin retains initial access).\n2. **Key Vault `tenantId` Mismatch:** Key Vaults keep the old `tenantId` until explicitly updated (`az keyvault update --set properties.tenantId=...` / PowerShell) and their access policies/RBAC are rebuilt.\n3. **Managed Identities Break:** Both System-Assigned and User-Assigned Managed Identities are tied to the old tenant and must be regenerated/reassigned.\n4. **Data Plane / Compute:** Running VMs and VNets keep running without downtime."
+    },
+    {
+      "id": "az104-hard-56",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Custom RBAC Actions, NotActions, DataActions & NotDataActions",
+      "questionType": "dropdown",
+      "question": "You are authoring a Custom RBAC role JSON for Storage Account auditors who must manage container metadata in ARM and read/write blobs, but must **never** delete blobs or rotate Storage Account keys. Complete the three RBAC evaluation statements:",
+      "dropdownConfig": {
+        "promptTemplate": "1. Granting `Actions: [\"*\"]` and `NotActions: [\"Microsoft.Storage/storageAccounts/listKeys/action\"]` grants [Target_A]\n2. To allow reading and writing blobs while blocking blob deletion, set `DataActions` to `Microsoft.Storage/storageAccounts/blobServices/containers/blobs/*` and `NotDataActions` to [Target_B]\n3. If a user holds BOTH this Custom Role AND built-in `Storage Blob Data Contributor` on the same scope, their effective permission to delete a blob is [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Control-plane vs Data-plane scope",
+            "options": [
+              "Control-plane permissions only (except listKeys); it grants ZERO data-plane blob read/write access",
+              "Both control-plane and data-plane blob read/write permissions automatically",
+              "Data-plane blob read permissions only"
+            ],
+            "correct": "Control-plane permissions only (except listKeys); it grants ZERO data-plane blob read/write access"
+          },
+          {
+            "id": "Target_B",
+            "label": "NotDataActions exclusion",
+            "options": [
+              "[\"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete\"]",
+              "[\"Microsoft.Storage/storageAccounts/delete\"]",
+              "[\"Microsoft.Storage/storageAccounts/blobServices/containers/delete\"]"
+            ],
+            "correct": "[\"Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete\"]"
+          },
+          {
+            "id": "Target_C",
+            "label": "Additive RBAC evaluation",
+            "options": [
+              "Allowed, because RBAC role assignments are additive and NotDataActions only subtracts within its own role definition",
+              "Denied, because NotDataActions acts as an explicit Deny across all roles on the scope",
+              "Denied, unless an Azure Policy Exemption is created"
+            ],
+            "correct": "Allowed, because RBAC role assignments are additive and NotDataActions only subtracts within its own role definition"
+          }
+        ]
+      },
+      "answerMarkdown": "- **`Actions` vs `DataActions`:** `Actions: [\"*\"]` ONLY covers **control-plane** (`management.azure.com`) operations — it NEVER grants data-plane blob read/write!\n- **`NotDataActions` Scope:** `NotDataActions` is **NOT an explicit Deny** across other roles; it simply subtracts from `DataActions` **within that single role definition**. Because Azure RBAC is **additive**, holding `Storage Blob Data Contributor` alongside the custom role still allows blob deletion!"
+    },
+    {
+      "id": "az104-hard-57",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Dynamic Group Syntax & Nested Group Licensing/SSPR Limits",
+      "questionType": "single",
+      "question": "An administrator creates a Dynamic User Group `grp-sales-emea` in Microsoft Entra ID (P2) to assign Microsoft 365 licenses and Self-Service Password Reset (SSPR). They attempt to use the rule `(user.department -eq \"Sales\") and (user.country -in [\"UK\", \"DE\", \"FR\"])` AND nest `grp-sales-emea` inside a parent group `grp-all-licensed` that holds the M365 license assignment. What is the exact outcome?",
+      "options": [
+        {
+          "key": "A",
+          "text": "The dynamic rule syntax is **valid**, **HOWEVER** Entra **group-based licensing does NOT support nested groups** — users in `grp-sales-emea` will NOT receive M365 licenses from `grp-all-licensed` (and SSPR group targeting also requires direct membership unless flattened or assigned directly to `grp-sales-emea`)."
+        },
+        {
+          "key": "B",
+          "text": "The `-in` operator is invalid in Entra Dynamic Group rules; you must use `-contains` instead, while nested group-based licensing works automatically."
+        },
+        {
+          "key": "C",
+          "text": "Dynamic User Groups cannot be nested inside Assigned Security Groups in Entra ID under any circumstance."
+        },
+        {
+          "key": "D",
+          "text": "Group-based licensing works across up to 3 levels of nested groups, but `-in` requires Entra ID Free tier."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **Dynamic Rule Syntax:** `(user.department -eq \"Sales\") and (user.country -in [\"UK\", \"DE\", \"FR\"])` is valid Entra rule syntax (`-in` checks array membership).\n- **Nested Group Trap:** Entra **group-based licensing** ONLY applies to **direct members** of the licensed group — nested groups are **never** licensed! Assign licenses directly to `grp-sales-emea` (and note that SSPR group selection also only evaluates direct members of the selected group)."
+    },
+    {
+      "id": "az104-hard-58",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "User Access Administrator vs Owner Boundaries",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "You assign a security engineer the built-in **`User Access Administrator`** role at the Subscription scope (`sub-prod-01`) with no other RBAC roles. Which **TWO** statements accurately describe what the engineer CAN and CANNOT do? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "They **CAN** assign `Contributor`, `Owner`, or custom RBAC roles to themselves or others at `sub-prod-01` and manage Resource Locks (`Microsoft.Authorization/*`)."
+        },
+        {
+          "key": "B",
+          "text": "They **CANNOT** directly read Storage Account keys, modify Virtual Machines, or create Resource Groups unless they first assign themselves a role like `Contributor` or `Owner`."
+        },
+        {
+          "key": "C",
+          "text": "They **CAN** immediately deploy VMs and delete Resource Groups because `User Access Administrator` inherits all `Contributor` permissions."
+        },
+        {
+          "key": "D",
+          "text": "They **CAN** read secrets from all Key Vaults using `Access Policies` without adding themselves to the vault's access policy."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "- **`User Access Administrator`:** Grants `*/read` plus `Microsoft.Authorization/*` (role assignments, locks, deny assignments) — it does **NOT** grant `Contributor` write/delete permissions on compute, storage, or networking resources!\n- **Boundary:** While they *cannot* directly modify VMs or read secrets with `User Access Administrator` alone, they *can* grant themselves `Owner` or `Contributor` (which is why `User Access Administrator` is a privileged, PIM-worthy role!)."
+    },
+    {
+      "id": "az104-hard-59",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Resource Locks (ReadOnly vs CanNotDelete) Edge Cases",
+      "questionType": "reorder",
+      "question": "A production Resource Group `rg-core-storage` has a **`ReadOnly`** resource lock applied at the Resource Group level. An operator runs `az storage account keys list -g rg-core-storage -n stprod01` and receives **`ScopeLocked` (`409 Conflict`)** because `listKeys` is an ARM `POST` action. Order the **4 required steps** to safely rotate/retrieve the key and restore protection without leaving `rg-core-storage` unprotected (ignoring invalid actions).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "d1",
+            "text": "Grant the operator `Owner` at the Management Group level so `Owner` bypasses the `ReadOnly` lock without removing it."
+          },
+          {
+            "id": "s1",
+            "text": "Verify your account holds `Owner` or `User Access Administrator` (`Microsoft.Authorization/locks/*`) and delete (or temporarily remove) the `ReadOnly` lock on `rg-core-storage`."
+          },
+          {
+            "id": "s3",
+            "text": "Re-apply the `ReadOnly` lock (or switch to a `CanNotDelete` lock if operational `POST` actions like `listKeys` and VM start/stop are needed regularly)."
+          },
+          {
+            "id": "d2",
+            "text": "Assign `Storage Blob Data Reader` so `az storage account keys list` bypasses ARM `ReadOnly` locks."
+          },
+          {
+            "id": "s2",
+            "text": "Execute `az storage account keys list` / `keys renew` while the `ReadOnly` lock is removed."
+          },
+          {
+            "id": "s4",
+            "text": "Verify in Activity Log that the lock was re-enabled and test that `az storage account delete` is blocked."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "- **`ReadOnly` Lock Trap:** `ReadOnly` blocks **all `POST` actions** at the ARM layer — including `listKeys`, VM `start`/`restart`/`deallocate`, and Storage blob/container creation via ARM! Even `Owner` does **not** bypass a lock.\n- **Fix:** Remove the `ReadOnly` lock (`s1`), perform the key operation (`s2`), re-apply the lock (or use `CanNotDelete` for operational workloads, `s3`), and verify protection (`s4`)."
+    },
+    {
+      "id": "az104-hard-60",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D1",
+      "section": "Azure Policy EnforcementMode (Disabled / DoNotEnforce)",
+      "questionType": "single",
+      "question": "You assign a `Deny` Azure Policy blocking unapproved VM SKUs at `mg-prod`, but set **`EnforcementMode` to `Disabled` (`DoNotEnforce`)** during a 2-week pilot. What happens when a developer deploys a disallowed `Standard_NC24` VM during the pilot?",
+      "options": [
+        {
+          "key": "A",
+          "text": "The VM deployment **succeeds**, AND Azure Policy still evaluates the resource and marks it **`Non-compliant`** in the Azure Policy Compliance dashboard and Activity Log."
+        },
+        {
+          "key": "B",
+          "text": "The VM deployment is **blocked**, but no compliance state is recorded in Azure Policy."
+        },
+        {
+          "key": "C",
+          "text": "The VM deployment **succeeds**, and Azure Policy skips evaluation completely so the resource appears `Compliant`."
+        },
+        {
+          "key": "D",
+          "text": "`DoNotEnforce` automatically converts `Deny` into `DeployIfNotExists` and resizes the VM after deployment."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**`EnforcementMode = Disabled` (`DoNotEnforce`):** Suppresses the enforcement action (`Deny`, `Append`, `Modify`, `DeployIfNotExists` triggers) so deployments are **not blocked or altered**, **while still running compliance evaluation** so you can audit impact (`Non-compliant` counts) before flipping enforcement to `Default` (`Enabled`)."
+    },
+    {
+      "id": "az104-hard-61",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Control-Plane Owner vs Data-Plane AuthorizationPermissionMismatch",
+      "questionType": "single",
+      "question": "A Subscription **`Owner`** runs `az storage container list --account-name staudit99 --auth-mode login` from Azure Cloud Shell. The Storage Account has `AllowSharedKeyAccess: false` and `DefaultAction: Allow`. The command immediately fails with **`AuthorizationPermissionMismatch` (`403`)**. Why?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Subscription `Owner` only grants **control-plane** (`ARM`) permissions; `--auth-mode login` uses **Microsoft Entra ID data-plane RBAC**, which requires an explicit data-plane role such as **`Storage Blob Data Reader`** or **`Storage Blob Data Contributor`**."
+        },
+        {
+          "key": "B",
+          "text": "`AllowSharedKeyAccess: false` disables Microsoft Entra ID `--auth-mode login` and forces SAS tokens only."
+        },
+        {
+          "key": "C",
+          "text": "Cloud Shell requires `--auth-mode key` whenever the user is a Subscription `Owner`."
+        },
+        {
+          "key": "D",
+          "text": "The Storage Account must be upgraded from `StorageV2` to `Premium_LRS` before `--auth-mode login` works."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **Control Plane vs Data Plane:** `Owner` and `Contributor` grant **zero** access to read or list blobs/containers via Entra ID (`--auth-mode login`)! They only allow reading Storage Account keys (`--auth-mode key`) when Shared Key access is enabled.\n- **Fix:** Assign **`Storage Blob Data Reader`** (or `Contributor`/`Owner`) at the Storage Account, Resource Group, or Container scope (allow a few minutes for RBAC propagation)."
+    },
+    {
+      "id": "az104-hard-62",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Block vs Append vs Page Blobs & Access Tier Restrictions",
+      "questionType": "dropdown",
+      "question": "Match each Azure Storage blob workload requirement to the exact Blob Type and Access Tier rule:",
+      "dropdownConfig": {
+        "promptTemplate": "1. Storing unmanaged `.vhd` OS disks requiring random 512-byte read/write I/O: [Target_A]\n2. High-throughput streaming audit logs where new lines are only added to the end without modifying existing bytes: [Target_B]\n3. Long-term 7-year compliance backups moved to the **Archive** tier (offline, rehydration required): [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Random R/W VHD workload",
+            "options": [
+              "Page Blob (supports random 512-byte writes; Hot/Cool/Archive tiers unsupported)",
+              "Block Blob (supports Archive tier for unmanaged VHDs)",
+              "Append Blob (optimized for random 512-byte disk seeks)"
+            ],
+            "correct": "Page Blob (supports random 512-byte writes; Hot/Cool/Archive tiers unsupported)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Append-only log workload",
+            "options": [
+              "Append Blob (append-only blocks; existing blocks cannot be updated or deleted individually)",
+              "Page Blob (requires pre-allocated fixed size)",
+              "Block Blob (cannot be appended without re-uploading)"
+            ],
+            "correct": "Append Blob (append-only blocks; existing blocks cannot be updated or deleted individually)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Archive tier eligibility",
+            "options": [
+              "Block Blob ONLY (Hot, Cool, Cold, and Archive tiers are supported exclusively on Block Blobs)",
+              "All three blob types (Block, Append, and Page) support the Archive tier",
+              "Append Blob ONLY"
+            ],
+            "correct": "Block Blob ONLY (Hot, Cool, Cold, and Archive tiers are supported exclusively on Block Blobs)"
+          }
+        ]
+      },
+      "answerMarkdown": "- **Page Blobs:** Designed for random read/write (`512-byte` aligned pages, up to 8 TB) such as unmanaged VHD disks — they do **not** support Hot/Cool/Cold/Archive access tiers.\n- **Append Blobs:** Optimized for append-only logging (`AppendBlock` only; no in-place modification).\n- **Block Blobs:** The **only** blob type supporting **Hot, Cool, Cold, and Archive** access tiers (and Lifecycle Management tiering)."
+    },
+    {
+      "id": "az104-hard-63",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Service Endpoint vs Private Endpoint DNS & Exfiltration Behavior",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "A security team evaluates **VNet Service Endpoints** vs **Private Endpoints** for an Azure Storage Account `stsensitive01` (`publicNetworkAccess: Disabled` when using Private Endpoint). Which **THREE** technical behaviors are accurate? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Service Endpoints** still resolve `stsensitive01.blob.core.windows.net` to a **public Azure IP** and do **NOT** prevent a compromised VM in that subnet from exfiltrating data to an attacker's Storage Account in the same region (unless Service Endpoint Policies are configured)."
+        },
+        {
+          "key": "B",
+          "text": "**Private Endpoints** assign a **private IP address** from your VNet subnet and require a Private DNS Zone (`privatelink.blob.core.windows.net`) so clients resolve the private IP."
+        },
+        {
+          "key": "C",
+          "text": "**Private Endpoints** are reachable from **on-premises** networks over VPN/ExpressRoute and across **peered VNets**, whereas **Service Endpoints** are restricted to the VNet/subnet itself and cannot be reached from on-premises."
+        },
+        {
+          "key": "D",
+          "text": "**Service Endpoints** assign a private RFC 1918 IP address from the subnet to the Storage Account."
+        },
+        {
+          "key": "E",
+          "text": "**Private Endpoints** allow `publicNetworkAccess: Disabled` on the Storage Account to be bypassed by anyone on the internet with a valid SAS token."
+        },
+        {
+          "key": "F",
+          "text": "**Service Endpoints** require a `privatelink.blob.core.windows.net` Private DNS Zone to route traffic over the Azure backbone."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "- **Service Endpoint:** Keeps the Storage Account on its **public IP**, routes over the Azure backbone from that subnet only (not reachable from on-prem!), and **allows exfiltration** to any other Storage Account in the region unless you add **Service Endpoint Policies**.\n- **Private Endpoint:** Drops a **private NIC IP** in your VNet, pairs with **`privatelink.blob.core.windows.net`**, allows setting `publicNetworkAccess: Disabled`, and works seamlessly across peered VNets and VPN/ExpressRoute!"
+    },
+    {
+      "id": "az104-hard-64",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "AzCopy sync --delete-destination=true vs copy",
+      "questionType": "single",
+      "question": "You must mirror a local folder `./builds` to an Azure Blob container `https://stprod.blob.core.windows.net/releases` every night so that **only newer/changed files** are uploaded AND files deleted locally are **removed from the container**. You run `azcopy sync \"./builds\" \"https://stprod.blob.core.windows.net/releases?<SAS>\" --delete-destination=true`, and it fails with `403 AuthorizationPermissionMismatch` on delete. Why, and what differentiates `azcopy sync` from `azcopy copy`?",
+      "options": [
+        {
+          "key": "A",
+          "text": "The SAS token lacks the **`d` (Delete)** permission required by `--delete-destination=true`; unlike `azcopy copy` (one-way upload/download), `azcopy sync` compares source vs destination **last-modified timestamps/sizes** and deletes extra destination blobs when `--delete-destination=true`."
+        },
+        {
+          "key": "B",
+          "text": "`azcopy sync` only supports Azure Files, never Blob containers; you must use `azcopy copy --delete-destination=true`."
+        },
+        {
+          "key": "C",
+          "text": "`azcopy sync` requires `Archive` tier on the destination container before `--delete-destination=true` can delete blobs."
+        },
+        {
+          "key": "D",
+          "text": "`azcopy copy` automatically deletes extra destination files by default, whereas `azcopy sync` never deletes files."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **`azcopy sync` vs `azcopy copy`:** `copy` transfers files unconditionally (or with `--overwrite=ifSourceNewer`), whereas `sync` mirrors source -> destination by comparing **timestamps & file sizes** and only removes orphaned destination files when `--delete-destination=true` (or `prompt`).\n- **SAS Permissions:** `sync --delete-destination=true` requires Read, Write, List, and **Delete (`rwdl`)** permissions on the destination SAS or RBAC role!"
+    },
+    {
+      "id": "az104-hard-65",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Azure File Sync Cloud Tiering (Volume Free Space vs Date Policy)",
+      "questionType": "reorder",
+      "question": "On an Azure File Sync Server Endpoint (`D:\\Shares`), **Cloud Tiering** is enabled with **Volume Free Space = `25%`** and **Date Policy = `30 days`**. Currently `D:` has only `10%` free space, and users also report newly created files are unexpectedly tiered. Order the **4 accurate diagnostic & remediation steps** to understand and fix this behavior (ignoring invalid actions).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "d1",
+            "text": "Disable the Storage Sync Service because Cloud Tiering only runs when `Volume Free Space` is set to `0%`."
+          },
+          {
+            "id": "s1",
+            "text": "Confirm why files newer than 30 days are tiering: **Volume Free Space (`25%`) always takes precedence** over Date Policy (`30 days`) whenever local free disk space drops below `25%`."
+          },
+          {
+            "id": "s2",
+            "text": "Allow Azure File Sync to finish tiering cold files (oldest-accessed first) until `D:` reaches `25%` free space, or expand the `D:` volume / lower the `Volume Free Space` percentage."
+          },
+          {
+            "id": "d2",
+            "text": "Delete the `D:\\Shares` folder on Windows Server to force Azure Files to re-download all files immediately."
+          },
+          {
+            "id": "s3",
+            "text": "Verify in the Server Endpoint blade / `Invoke-StorageSyncFileRecall` or `Get-StorageSyncServer` that Sync Health is `Healthy` and no anti-virus scanner is triggering unwanted file recalls."
+          },
+          {
+            "id": "s4",
+            "text": "Confirm that once `D:` maintains >= `25%` free space, only files not accessed within the last `30 days` are tiered by the Date Policy."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "- **Volume Free Space Precedence:** In Azure File Sync **Cloud Tiering**, if **Volume Free Space** (e.g., `25%`) is breached, it **overrides** the Date Policy (`30 days`) and tiers the least-recently-accessed files until the free space target is met.\n- **Recall Trap:** Third-party antivirus/backup scanners reading stubs without respecting offline attributes (`FILE_ATTRIBUTE_OFFLINE`) can cause constant unwanted file recalls!"
+    },
+    {
+      "id": "az104-hard-66",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Azure Blob Object Replication Prerequisites",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "You are configuring **Asynchronous Object Replication** from Storage Account `stsrc01` (`eastus`) to `stdest01` (`westeurope`). The portal blocks saving the replication policy. Which **TWO** prerequisites must be enabled on `stsrc01` and `stdest01`? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Enable **Blob Versioning** on **BOTH** `stsrc01` and `stdest01`, AND enable **Change Feed** on the **source** account (`stsrc01`)."
+        },
+        {
+          "key": "B",
+          "text": "Ensure both accounts are **Standard General-Purpose v2** (or BlockBlobStorage) **without** Hierarchical Namespace (`ADLS Gen2`) enabled, and replicate **Block Blobs** only (excluding `Archive` tier blobs)."
+        },
+        {
+          "key": "C",
+          "text": "Upgrade both accounts to **`RA-GZRS`** because Object Replication only works with Geo-Redundant accounts."
+        },
+        {
+          "key": "D",
+          "text": "Enable **Soft Delete for Containers** and **Azure File Sync** on both accounts."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "**Object Replication Prerequisites (AZ-104 Favorite):**\n1. **Source Account:** **Blob Versioning + Change Feed** MUST both be enabled.\n2. **Destination Account:** **Blob Versioning** MUST be enabled (Change Feed is NOT required on destination).\n3. **Unsupported:** Hierarchical Namespace (**ADLS Gen2**), Page/Append blobs, and **Archive** tier blobs are unsupported. Redundancy can be LRS/ZRS/GRS."
+    },
+    {
+      "id": "az104-hard-67",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D2",
+      "section": "Account SAS vs Service SAS vs User Delegation SAS & Stored Access Policy",
+      "questionType": "dropdown",
+      "question": "A partner uploads nightly CSVs to an Azure Blob container `inbound`, and you need instant SAS revocation without rotating Storage Account keys. Select the exact SAS / policy design:",
+      "dropdownConfig": {
+        "promptTemplate": "1. SAS type signed with **Microsoft Entra ID** credentials (no storage account key used; valid for Blob/ADLS Gen2 only, max 7 days): [Target_A]\n2. Mechanism to revoke a **Service SAS** immediately without rotating Storage Account keys: [Target_B]\n3. SAS type required if a client needs to create/list **both** Blob containers AND Azure File shares with a single token: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Entra-signed SAS",
+            "options": [
+              "User Delegation SAS",
+              "Account SAS",
+              "Service SAS"
+            ],
+            "correct": "User Delegation SAS"
+          },
+          {
+            "id": "Target_B",
+            "label": "Zero-key-rotation revocation",
+            "options": [
+              "Associate the Service SAS with a Stored Access Policy (`si=`) on the container and modify/delete that policy",
+              "Switch the container public access level to Private",
+              "Enable Blob Versioning on the Storage Account"
+            ],
+            "correct": "Associate the Service SAS with a Stored Access Policy (`si=`) on the container and modify/delete that policy"
+          },
+          {
+            "id": "Target_C",
+            "label": "Multi-service SAS",
+            "options": [
+              "Account SAS",
+              "User Delegation SAS",
+              "Service SAS"
+            ],
+            "correct": "Account SAS"
+          }
+        ]
+      },
+      "answerMarkdown": "- **User Delegation SAS:** Signed with **Microsoft Entra ID** (`Storage Blob Data *` RBAC), never touches storage account keys, max lifetime **7 days**, Blob/ADLS Gen2 only (not Azure Files).\n- **Stored Access Policy (`si=`):** Up to **5** per container/share/queue/table — lets you change expiry/permissions or revoke a **Service SAS** instantly without rotating account keys!\n- **Account SAS:** The only SAS that spans multiple services (Blob + File + Queue + Table) and service-level operations like creating containers/shares."
+    },
+    {
+      "id": "az104-hard-68",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "az vm stop vs az vm deallocate Billing & IP Impact",
+      "questionType": "single",
+      "question": "To save compute costs over the weekend, an engineer runs `az vm stop -g rg-dev -n vm-build01` on Friday evening. On Monday, Finance flags that the VM incurred **100% compute charges** all weekend. Why?",
+      "options": [
+        {
+          "key": "A",
+          "text": "`az vm stop` (or shutting down from inside the guest OS) enters **`Stopped`**, which keeps the underlying compute host and Dynamic Public IP **allocated and billed**; you must run **`az vm deallocate`** (`Stopped (deallocated)`) to release compute hardware and stop VM compute billing."
+        },
+        {
+          "key": "B",
+          "text": "`az vm stop` only pauses the OS for 15 minutes before Azure auto-restarts it."
+        },
+        {
+          "key": "C",
+          "text": "Managed OS disks always cost the same as the VM CPU/RAM compute rate even when deallocated."
+        },
+        {
+          "key": "D",
+          "text": "Azure only stops billing VMs if you delete the NIC and Public IP alongside `az vm stop`."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **`Stopped` (`az vm stop` / OS shutdown):** Hardware stays reserved -> **Compute billing continues** and Dynamic Public IP stays attached.\n- **`Stopped (deallocated)` (`az vm deallocate`):** Releases compute hardware -> **Compute billing stops** (only Managed Disks and Static Public IPs continue billing; Dynamic Public IPs are released unless Static)."
+    },
+    {
+      "id": "az104-hard-69",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "ARM/Bicep Complete Mode Danger & what-if Validation",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Resource Group `rg-shared-net` currently contains a production Azure Firewall and VNet. You want to deploy a new Storage Account using Bicep (`main.bicep`, which only declares the Storage Account) and preview changes first. Which **TWO** statements are true? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Running `az deployment group create --mode Complete` will **DELETE** the existing Azure Firewall and VNet from `rg-shared-net` because they are not declared in `main.bicep`."
+        },
+        {
+          "key": "B",
+          "text": "Running **`az deployment group what-if -g rg-shared-net -f main.bicep --mode Incremental`** previews the exact resources to be created/modified/deleted before applying, and `Incremental` leaves existing undeclared resources untouched."
+        },
+        {
+          "key": "C",
+          "text": "In ARM JSON, `dependsOn` is optional for resources that reference another resource's `resourceId()`, whereas Bicep requires explicit `dependsOn` for every single resource."
+        },
+        {
+          "key": "D",
+          "text": "`--mode Complete` only deletes resources that have a `CanNotDelete` lock; unlocked resources are always preserved."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "- **`Complete` Mode Danger:** Deletes **every resource in the Resource Group** not present in the template (unless blocked by a `CanNotDelete` lock, which fails the deletion).\n- **`Incremental` (Default) + `what-if`:** Leaves existing resources untouched and previews exact `+ Create` / `~ Modify` / `- Delete` deltas before execution.\n- **Dependencies:** Bicep automatically infers `dependsOn` from symbolic references (e.g., `vnet.id`), whereas ARM JSON requires explicit `dependsOn` arrays."
+    },
+    {
+      "id": "az104-hard-70",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Moving VMs Across RG/Sub vs Azure Resource Mover Across Regions",
+      "questionType": "dropdown",
+      "question": "You must reorganize three Azure VMs across Resource Groups, Subscriptions, and Azure Regions. Choose the exact supported mechanism for each scenario:",
+      "dropdownConfig": {
+        "promptTemplate": "1. Move `vm-web01` (with Managed Disks & NIC) from `rg-old` to `rg-new` in the **same region and subscription**: [Target_A]\n2. Move `vm-app01` from `sub-dev` to `sub-prod` in the **same region** when it relies on a VNet in `sub-dev`: [Target_B]\n3. Move `vm-eu01` from **`westeurope`** to **`northeurope`**: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Same-region RG move",
+            "options": [
+              "Use `az resource move` / Portal Move to another resource group (must include dependent NIC/Disks if moving together)",
+              "Use Azure Resource Mover exclusively because VMs cannot use `az resource move`",
+              "Delete the VM and recreate it from a snapshot because Managed Disks cannot move RGs"
+            ],
+            "correct": "Use `az resource move` / Portal Move to another resource group (must include dependent NIC/Disks if moving together)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Cross-subscription VM move",
+            "options": [
+              "Move the VM along with its dependent VNet/NIC/Managed Disks (or recreate NIC onto a VNet in `sub-prod` after moving), because cross-subscription VM moves require dependent network resources in the target or same move batch",
+              "Move only the VM resource ID; Azure automatically clones the VNet into `sub-prod`",
+              "Cross-subscription VM moves are impossible in Azure"
+            ],
+            "correct": "Move the VM along with its dependent VNet/NIC/Managed Disks (or recreate NIC onto a VNet in `sub-prod` after moving), because cross-subscription VM moves require dependent network resources in the target or same move batch"
+          },
+          {
+            "id": "Target_C",
+            "label": "Cross-region VM move",
+            "options": [
+              "Use **Azure Resource Mover** (replicates VM disks/metadata across regions, commits, and cleans up source)",
+              "Run `az resource move --destination-region northeurope`",
+              "Change the VM `location` property via `az vm update`"
+            ],
+            "correct": "Use **Azure Resource Mover** (replicates VM disks/metadata across regions, commits, and cleans up source)"
+          }
+        ]
+      },
+      "answerMarkdown": "- **`az resource move`:** Works across Resource Groups and Subscriptions **within the same region** (dependent resources like VNet/NIC must be handled in cross-subscription moves).\n- **Cross-Region Move:** `location` is immutable in ARM! Moving a VM across regions requires **Azure Resource Mover** (which orchestrates replication -> prepare -> initiate move -> commit -> delete source)."
+    },
+    {
+      "id": "az104-hard-71",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "Encryption at Host vs ADE vs SSE with CMK",
+      "questionType": "single",
+      "question": "A financial regulator requires that **temp disks, OS/data disk caches, and data flows between the VM compute host and Azure Storage** are encrypted end-to-end using a Customer-Managed Key (CMK) in Azure Key Vault — **without** installing BitLocker/DM-Crypt extensions inside the guest OS (which break custom Linux kernels). Which Azure encryption feature meets this exact requirement?",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Encryption at Host** (`encryptionAtHost: true` paired with a **Disk Encryption Set (DES)** CMK)"
+        },
+        {
+          "key": "B",
+          "text": "**Azure Disk Encryption (ADE)** using the `AzureDiskEncryption` VM extension"
+        },
+        {
+          "key": "C",
+          "text": "**Server-Side Encryption (SSE) with Platform-Managed Keys (PMK)** only — PMK automatically encrypts temp disks and host caches with your Key Vault CMK"
+        },
+        {
+          "key": "D",
+          "text": "**Trusted Launch** (`vTPM` + Secure Boot) — it encrypts all temp disks with a Key Vault CMK"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **Encryption at Host:** Encrypts data at the **VM host layer** — covering **temp disks, ephemeral OS disks, and OS/data disk host caches** before data leaves the host, with **zero guest OS CPU/extension overhead**! Pair with a **Disk Encryption Set (DES)** for CMK.\n- **ADE:** Runs inside the **guest OS** (BitLocker/DM-Crypt) and has OS/kernel compatibility constraints.\n- **SSE alone:** Encrypts Managed Disks at rest on Storage, *not* the VM temp disk or host-level cache."
+    },
+    {
+      "id": "az104-hard-72",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "VMSS Flexible vs Uniform & Max Spreading vs Fixed Spreading",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "You are designing a Virtual Machine Scale Set (`VMSS`) for a stateless microservice across Availability Zones `1, 2, 3` with high fault-domain resilience and future flexibility to mix Spot and On-Demand instances. Which **THREE** facts about VMSS orchestration and spreading are accurate? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Flexible Orchestration** (`--orchestration-mode Flexible`) lets you mix **Spot and standard On-Demand VMs** in the same VMSS and even attach/detach standalone standard VMs."
+        },
+        {
+          "key": "B",
+          "text": "**Max Spreading** (`platformFaultDomainCount: 1` when using zones / `Max` spreading) lets Azure spread instances across **as many fault domains as possible** (best-effort >5) without failing if fewer fault domains are available."
+        },
+        {
+          "key": "C",
+          "text": "**Fixed Spreading** (`platformFaultDomainCount: 5`) restricts the scale set strictly to **5 fault domains** (and fails allocation if the hardware cluster cannot provide 5)."
+        },
+        {
+          "key": "D",
+          "text": "**Uniform Orchestration** is required whenever you want to attach existing standalone VMs into a VMSS."
+        },
+        {
+          "key": "E",
+          "text": "VMSS **Overprovisioning** must be enabled in Flexible mode; otherwise auto-scaling cannot add instances."
+        },
+        {
+          "key": "F",
+          "text": "Availability Zones can be added in-place to an existing single-region VMSS without recreating it."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "- **Flexible vs Uniform:** **Flexible** is the modern default — each VM is a standard ARM `Microsoft.Compute/virtualMachines` resource, supporting **Spot + On-Demand mixing**, attaching standalone VMs, and **No Overprovisioning** needed.\n- **Spreading:** **Max spreading** (`platformFaultDomainCount: 1`) maximizes fault-domain distribution dynamically; **Fixed spreading** (`5`) enforces an exact count of 5 fault domains."
+    },
+    {
+      "id": "az104-hard-73",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "ACR Geo-Replication & AcrPull Managed Identity",
+      "questionType": "single",
+      "question": "Your team runs a **Standard** tier Azure Container Registry (`acrprod01`) in `eastus`. You try to enable **Geo-replication** to `westeurope` and allow a VM's System-Assigned Managed Identity to pull images without enabling the ACR Admin User. The geo-replication option is greyed out. What is the exact fix?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Upgrade `acrprod01` to the **Premium** SKU (required for Geo-replication), add the `westeurope` replication, and assign the **`AcrPull`** RBAC role to the VM's Managed Identity on `acrprod01`."
+        },
+        {
+          "key": "B",
+          "text": "Keep the **Standard** SKU, enable the ACR **Admin User**, and assign `AcrPush` to the VM."
+        },
+        {
+          "key": "C",
+          "text": "Deploy a second Standard ACR in `westeurope` and link them via VNet Peering; ACR Geo-replication is only for Basic tier."
+        },
+        {
+          "key": "D",
+          "text": "Assign `Reader` on the Resource Group; `Reader` automatically grants `docker pull` permissions against ACR."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **ACR SKUs:** **Geo-replication**, Private Link, Content Trust, and Customer-Managed Keys **strictly require the `Premium` SKU**!\n- **Passwordless Pull:** Assign **`AcrPull`** to the compute resource's **Managed Identity** instead of enabling the shared **Admin User** (which is discouraged in production)."
+    },
+    {
+      "id": "az104-hard-74",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "App Service ARR Affinity, Always On & Managed Certificates",
+      "questionType": "dropdown",
+      "question": "You host a stateless REST API on an Azure App Service (`B1` Basic tier) behind multiple instances with a custom domain `api.contoso.com`. Configure these three App Service settings:",
+      "dropdownConfig": {
+        "promptTemplate": "1. Prevent the App Service load balancer from pinning repeat client requests to a single instance via cookies: [Target_A]\n2. Prevent the `B1` worker process and continuous WebJobs from unloading after 20 minutes of inactivity: [Target_B]\n3. Bind a free **App Service Managed Certificate** to `api.contoso.com` (auto-renews automatically when DNS stays valid): [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Stateless load balancing",
+            "options": [
+              "Turn OFF ARR Affinity (`clientAffinityEnabled: false`)",
+              "Turn ON ARR Affinity (`clientAffinityEnabled: true`)",
+              "Switch from B1 to F1 Free tier"
+            ],
+            "correct": "Turn OFF ARR Affinity (`clientAffinityEnabled: false`)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Idle worker prevention",
+            "options": [
+              "Enable Always On (`alwaysOn: true`, available on Basic B1 and above)",
+              "Enable Health Check only (Always On is unnecessary on B1)",
+              "Set `WEBSITE_TIME_ZONE` to UTC"
+            ],
+            "correct": "Enable Always On (`alwaysOn: true`, available on Basic B1 and above)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Managed Certificate requirement",
+            "options": [
+              "Ensure `CNAME` (or `A` + `TXT`) points to the App Service (note: Managed Certs do NOT support wildcard `*.contoso.com` or naked/apex domain caveats without A/TXT, and require Basic+ tier)",
+              "Purchase a wildcard certificate because App Service Managed Certificates support `*.contoso.com` on Free F1 tier",
+              "Manually upload a `.pfx` every 30 days because Managed Certificates never auto-renew"
+            ],
+            "correct": "Ensure `CNAME` (or `A` + `TXT`) points to the App Service (note: Managed Certs do NOT support wildcard `*.contoso.com` or naked/apex domain caveats without A/TXT, and require Basic+ tier)"
+          }
+        ]
+      },
+      "answerMarkdown": "- **ARR Affinity (`Off`):** Stateless APIs should **disable ARR Affinity** so requests distribute evenly across scaled-out instances instead of sticking to one worker via the `ARRAffinity` cookie.\n- **Always On:** Keeps the app loaded (`Basic B1+` required; unsupported on `F1`/`D1`).\n- **App Service Managed Certificate:** Free, auto-renewing (~45 days before expiry), **Basic+ tier**, **no wildcards** (`*.domain.com`)."
+    },
+    {
+      "id": "az104-hard-75",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D3",
+      "section": "VM Resizing & Availability Set vs Availability Zone Migration",
+      "questionType": "reorder",
+      "question": "A VM `vm-erp01` currently sits inside an **Availability Set** (`avset-erp`) using a `Standard_DS2_v2` SKU. Management asks you to move `vm-erp01` into **Availability Zone 1** (`zone: 1`) on a `Standard_D4s_v5` SKU. Because an existing VM in an Availability Set **cannot** be moved in-place into an Availability Zone, order the **4 required steps** (ignoring invalid actions).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "d1",
+            "text": "Run `az vm update -g rg-erp -n vm-erp01 --set zones=1` while the VM is running."
+          },
+          {
+            "id": "s1",
+            "text": "Stop and **deallocate** `vm-erp01`, then take snapshots (or note the Managed Disks) of its OS and Data disks."
+          },
+          {
+            "id": "d2",
+            "text": "Delete `avset-erp` while `vm-erp01` is still inside it so `vm-erp01` automatically becomes zonal."
+          },
+          {
+            "id": "s2",
+            "text": "Create new **zonal** Managed Disks (`--zone 1`) from the snapshots (ensuring `Standard_SSD_LRS`/`Premium_LRS` zonal support)."
+          },
+          {
+            "id": "s3",
+            "text": "Deploy a new VM in **Zone 1** (`--zone 1 --size Standard_D4s_v5`) attaching the zonal OS/Data disks and a **Standard** SKU Public IP (if public IP is used)."
+          },
+          {
+            "id": "s4",
+            "text": "Validate application health on the new zonal VM, then delete the old Availability Set VM and its old disks."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "- **Availability Set -> Availability Zone Trap:** You **cannot** convert an Availability Set VM to an Availability Zone VM in-place (`zones` is immutable at creation).\n- **Fix:** Deallocate & snapshot (`s1`), create zonal Managed Disks (`s2`), recreate the VM in `Zone 1` with the new SKU + `Standard` Public IP if needed (`s3`), and clean up (`s4`)."
+    },
+    {
+      "id": "az104-hard-76",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Azure VNet 5 Reserved IPs (/29 Minimum vs /30 Invalid)",
+      "questionType": "single",
+      "question": "You are asked to create the **smallest possible** Azure VNet subnet that can host **3 virtual machine NICs** (`10.20.1.0/...`). You attempt to create a `/30` subnet (`4` total IPs) and Azure rejects it. Why, and which CIDR must you use?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure reserves **5 IP addresses** in every subnet (`.0` network, `.1` default gateway, `.2`/`.3` Azure DNS, and broadcast), so `/30` (`4` IPs) is **invalid**; the smallest valid Azure subnet is **`/29`** (`8 - 5 = 3` usable IPs)."
+        },
+        {
+          "key": "B",
+          "text": "Azure reserves **2 IP addresses** per subnet just like on-premises networking, so `/30` yields `2` usable IPs and `/29` yields `6` usable IPs."
+        },
+        {
+          "key": "C",
+          "text": "The smallest valid Azure subnet is `/28` (`16 - 5 = 11` usable IPs); `/29` is blocked by Azure Resource Manager."
+        },
+        {
+          "key": "D",
+          "text": "Azure only reserves 5 IPs on `GatewaySubnet`; standard subnets reserve 3 IPs."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Azure 5-IP Reservation Rule:** Every Azure subnet reserves **5 IPs** (first 4: `.0` network, `.1` default gateway, `.2` & `.3` Azure DNS mapping + last 1: broadcast). Thus:\n- `/30` = `4` IPs -> **Invalid** (`4 - 5 < 0`)\n- **`/29`** = `8` IPs -> `8 - 5 = 3` usable IPs (**minimum valid Azure subnet!**)"
+    },
+    {
+      "id": "az104-hard-77",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Effective Routes & Effective NSG CLI Diagnostics",
+      "questionType": "reorder",
+      "question": "After adding a new Hub Azure Firewall UDR and a Subnet NSG, VM `vm-app01` (`nic-app01`) suddenly drops all connections to an on-premises database `192.168.50.10:1433`. Order the **4 exact diagnostic steps** using Azure CLI to pinpoint whether the drop is caused by routing or NSG rules (ignoring invalid actions).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "d1",
+            "text": "Run `az vm restart` on `vm-app01` because Azure NICs only download NSG and UDR updates after a reboot."
+          },
+          {
+            "id": "s1",
+            "text": "Run `az network nic show-effective-route-table -g rg-app -n nic-app01` to inspect the winning Longest-Prefix-Match route for `192.168.50.10` (check if `NextHopType` is `VirtualAppliance`, `VnetLocal`, or `None`)."
+          },
+          {
+            "id": "s2",
+            "text": "Run `az network nic list-effective-nsg -g rg-app -n nic-app01` to inspect **both** the **Subnet NSG** and **NIC NSG** rules evaluated on `nic-app01`."
+          },
+          {
+            "id": "d2",
+            "text": "Run `az network vnet show` because `show-effective-route-table` only works on `GatewaySubnet`."
+          },
+          {
+            "id": "s3",
+            "text": "Verify whether an outbound `Deny` rule in **either** the Subnet NSG or NIC NSG blocks port `1433` (remember **both** NSGs must allow the traffic independently)."
+          },
+          {
+            "id": "s4",
+            "text": "Fix the conflicting UDR or add the missing `Allow` rule on the blocking NSG, then re-verify with Network Watcher `IP Flow Verify` / `Next Hop`."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "- **`az network nic show-effective-route-table`:** Shows the **combined effective routes** (System + BGP + UDR) applied to that exact NIC.\n- **`az network nic list-effective-nsg`:** Shows **both** the Subnet NSG and NIC NSG evaluated against the NIC (traffic must pass **both**!)."
+    },
+    {
+      "id": "az104-hard-78",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Service Endpoint Overriding 0.0.0.0/0 UDR",
+      "questionType": "single",
+      "question": "Spoke subnet `snet-app` has a User-Defined Route (`0.0.0.0/0 -> 10.0.1.4` Azure Firewall) to inspect all outbound traffic. A developer enables a **Service Endpoint for `Microsoft.Storage`** on `snet-app`. Suddenly, traffic from `snet-app` to Azure Storage **bypasses the Azure Firewall** completely. Why?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Enabling a **Service Endpoint** injects specific Azure Storage public IP prefixes into the subnet's effective route table with `NextHopType: VirtualNetworkServiceEndpoint`, which beats `0.0.0.0/0 -> Azure Firewall` via **Longest Prefix Match**."
+        },
+        {
+          "key": "B",
+          "text": "Service Endpoints automatically delete all User-Defined Routes on the subnet."
+        },
+        {
+          "key": "C",
+          "text": "Azure Firewall drops `0.0.0.0/0` UDRs whenever `Microsoft.Storage` is enabled anywhere in the VNet."
+        },
+        {
+          "key": "D",
+          "text": "Service Endpoints convert Storage traffic to `VnetLocal`, which cannot be inspected by any firewall."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **Longest Prefix Match Trap:** A Service Endpoint adds specific regional service prefixes (e.g., `/16`, `/24`) with next hop `VirtualNetworkServiceEndpoint`. Because a `/16` or `/24` is **more specific than `0.0.0.0/0`**, it overrides your `0.0.0.0/0 -> Azure Firewall` UDR!\n- **Fix if Firewall Inspection Is Required:** Do **not** enable the Storage Service Endpoint on `snet-app`; instead use a **Private Endpoint** (with `privateEndpointNetworkPolicies: Enabled` + specific `/32` UDR if needed) or route via the Firewall."
+    },
+    {
+      "id": "az104-hard-79",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Standard vs Basic Load Balancer (Static PIP, NSG & SKU Mismatch)",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "You migrate an internal/public web tier from a **Basic** Azure Load Balancer to a **Standard** Azure Load Balancer (`lb-web-std`). After swapping, health probes pass in the portal, yet **all external HTTP requests on port `80` time out**, and you could not attach the old Basic Public IP. Which **THREE** rules explain this? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "**Standard Load Balancer is Secure-by-Default:** Inbound traffic is **blocked** unless an explicit **NSG Allow rule** permits port `80` on the backend subnet or NICs (Basic LB allowed inbound without an NSG)."
+        },
+        {
+          "key": "B",
+          "text": "**SKU Matching:** A Standard Load Balancer **strictly requires a `Standard` SKU `Static` Public IP** — you cannot attach a `Basic` or `Dynamic` Public IP to a Standard LB."
+        },
+        {
+          "key": "C",
+          "text": "If backend VMs also have instance-level Public IPs attached to their NICs, those NIC Public IPs **must also be `Standard` SKU** (cannot mix Basic PIP on NIC with Standard LB)."
+        },
+        {
+          "key": "D",
+          "text": "Standard Load Balancer does not support TCP port `80`; it only supports HTTPS port `443`."
+        },
+        {
+          "key": "E",
+          "text": "Standard Load Balancer health probes require an NSG rule allowing `AzureLoadBalancer` service tag **only** when using Basic Public IPs."
+        },
+        {
+          "key": "F",
+          "text": "Standard Load Balancer can only load-balance VMs inside a single Availability Set, never across Availability Zones."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "**Standard vs Basic Load Balancer (Classic AZ-104 Traps):**\n1. **Secure-by-Default:** Standard LB **requires** an explicit NSG `Allow` rule for inbound data traffic (whereas `AzureLoadBalancer` tag handles probes by default).\n2. **SKU Consistency:** Standard LB requires **Standard + Static** Public IPs and **Standard** NIC Public IPs on backend VMs (note: Basic LB is also retired/deprecated in favor of Standard LB!)."
+    },
+    {
+      "id": "az104-hard-80",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "NAT Gateway Overriding Load Balancer Outbound SNAT",
+      "questionType": "single",
+      "question": "Backend VMs in `snet-web` sit behind a Standard Public Load Balancer (`lb-web`) and experience **SNAT port exhaustion** when calling an external payment API that also requires a **deterministic static outbound IP**. You attach an **Azure NAT Gateway** (with 2 Static Standard Public IPs) directly to `snet-web`. What happens to outbound internet traffic from `snet-web`?",
+      "options": [
+        {
+          "key": "A",
+          "text": "The **NAT Gateway immediately takes precedence** over the Load Balancer's default outbound SNAT for all outbound internet traffic from `snet-web`, providing **64,512 SNAT ports per Public IP** with deterministic static outbound IPs (while inbound traffic still enters through `lb-web` without asymmetric routing issues)."
+        },
+        {
+          "key": "B",
+          "text": "Deployment fails because a subnet cannot use both a Standard Public Load Balancer and a NAT Gateway simultaneously."
+        },
+        {
+          "key": "C",
+          "text": "The Load Balancer outbound rule still overrides the NAT Gateway, so SNAT port exhaustion continues."
+        },
+        {
+          "key": "D",
+          "text": "All inbound HTTP traffic to `lb-web` now breaks because NAT Gateway blocks inbound Load Balancer connections."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **NAT Gateway Precedence:** On any subnet where a **NAT Gateway** is attached, it **overrides** Load Balancer default outbound access and VM instance-level outbound SNAT — giving **64,512 SNAT ports per Public IP** (up to 16 IPs) while keeping **inbound** Load Balancer flows working cleanly!"
+    },
+    {
+      "id": "az104-hard-81",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Application Gateway L7 Path Routing & End-to-End TLS vs SSL Termination",
+      "questionType": "dropdown",
+      "question": "You configure an **Azure Application Gateway (`WAF_v2`)** to route `https://shop.contoso.com/images/*` to `pool-images` and `/api/*` to `pool-api`, while enforcing **End-to-End TLS** to backend App Services/VMs. Complete the three configuration choices:",
+      "dropdownConfig": {
+        "promptTemplate": "1. Routing rule type required to split `/images/*` vs `/api/*` to different backend pools: [Target_A]\n2. Difference between **SSL Termination** and **End-to-End TLS** on Application Gateway: [Target_B]\n3. Additional requirement on Backend Settings (`HTTPS:443`) for **End-to-End TLS** in `v2` SKU when backend uses a self-signed or private CA cert: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "L7 Routing Rule",
+            "options": [
+              "Path-based routing rule (`URL Path Map`) on an HTTPS Listener",
+              "Basic routing rule with an L4 TCP Listener",
+              "Azure Load Balancer Inbound NAT Rule"
+            ],
+            "correct": "Path-based routing rule (`URL Path Map`) on an HTTPS Listener"
+          },
+          {
+            "id": "Target_B",
+            "label": "TLS mode distinction",
+            "options": [
+              "SSL Termination decrypts at App Gateway and sends unencrypted HTTP to backends; End-to-End TLS decrypts at App Gateway (for WAF/path inspection) and re-encrypts HTTPS to backends",
+              "End-to-End TLS passes encrypted packets blindly without inspecting URL paths or WAF rules",
+              "SSL Termination requires Backend Settings on port 443"
+            ],
+            "correct": "SSL Termination decrypts at App Gateway and sends unencrypted HTTP to backends; End-to-End TLS decrypts at App Gateway (for WAF/path inspection) and re-encrypts HTTPS to backends"
+          },
+          {
+            "id": "Target_C",
+            "label": "v2 End-to-End TLS cert requirement",
+            "options": [
+              "Upload the backend's **Trusted Root Certificate** (`.cer`) to the Backend Settings (whereas well-known public CAs are trusted automatically in `v2`)",
+              "Upload the private `.pfx` key of the backend server into the Listener",
+              "Disable `WAF_v2` because WAF cannot inspect End-to-End TLS traffic"
+            ],
+            "correct": "Upload the backend's **Trusted Root Certificate** (`.cer`) to the Backend Settings (whereas well-known public CAs are trusted automatically in `v2`)"
+          }
+        ]
+      },
+      "answerMarkdown": "- **Path-Based Routing:** Requires an L7 **URL Path Map** on the Application Gateway listener.\n- **End-to-End TLS:** App Gateway **still decrypts** at the listener (enabling WAF + path routing) and **re-encrypts** to the backend using Backend Settings (`HTTPS:443`). In **`v2`**, public CA certs are trusted automatically, while private/self-signed backend certs require uploading the **Trusted Root Certificate (`.cer`)**."
+    },
+    {
+      "id": "az104-hard-82",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D4",
+      "section": "Private DNS Zone 1 Auto-Registration per VNet Limit",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "You manage `vnet-app` and two Azure Private DNS Zones: `corp.internal` (already linked to `vnet-app` with **Auto-Registration = Enabled**) and `privatelink.blob.core.windows.net`. When you try to link `privatelink.blob.core.windows.net` to `vnet-app` with **Auto-Registration = Enabled**, Azure rejects the operation. Which **TWO** statements are accurate? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "A single Virtual Network can be linked to **AT MOST ONE** Private DNS Zone with **Auto-Registration enabled** (`registrationEnabled: true`)."
+        },
+        {
+          "key": "B",
+          "text": "Link `privatelink.blob.core.windows.net` to `vnet-app` with **Auto-Registration = Disabled** (`registrationEnabled: false`) — a VNet can link to **hundreds of Private DNS Zones** for name resolution (and Private Endpoints register their own A records via Private DNS Zone Groups, not VM auto-registration)."
+        },
+        {
+          "key": "C",
+          "text": "A Virtual Network can only be linked to **1 Private DNS Zone total**, regardless of whether Auto-Registration is enabled or disabled."
+        },
+        {
+          "key": "D",
+          "text": "You must enable Auto-Registration on `privatelink.blob.core.windows.net` or Storage Private Endpoints will never create DNS `A` records."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "- **1 Auto-Registration Limit:** Each VNet supports **only 1** Private DNS Zone link with **`registrationEnabled: true`** (for VM hostname auto-registration).\n- **Resolution Links:** A VNet can link to **up to 1,000 Private DNS Zones** with **`registrationEnabled: false`**! Private Endpoints do **not** use VNet VM auto-registration; they use **Private DNS Zone Groups** to inject their `A` records."
+    },
+    {
+      "id": "az104-hard-83",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "AMA + DCR Multi-Homing Migration from Legacy MMA",
+      "questionType": "reorder",
+      "question": "You are migrating a fleet of production VMs from the retired **Log Analytics Agent (MMA)** to **Azure Monitor Agent (AMA)** so security logs go to `law-sec` and performance counters go to `law-ops` (multi-homing) without duplicate ingestion. Order the **4 required steps** (ignoring invalid actions).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "d1",
+            "text": "Copy the `Workspace ID` and `Primary Key` from `law-sec` and `law-ops` into the AMA extension settings because AMA authenticates with Workspace Keys."
+          },
+          {
+            "id": "s1",
+            "text": "Enable **System-Assigned Managed Identity** on the target VMs and install the **Azure Monitor Agent (`AzureMonitorWindowsAgent` / `AzureMonitorLinuxAgent`)** extension."
+          },
+          {
+            "id": "s2",
+            "text": "Create **two separate Data Collection Rules (DCRs)**: `dcr-sec` (Security Events -> `law-sec`) and `dcr-ops` (Perf Counters -> `law-ops`)."
+          },
+          {
+            "id": "d2",
+            "text": "Keep the legacy MMA agent running permanently on the same VMs alongside AMA to double-bill and guarantee delivery."
+          },
+          {
+            "id": "s3",
+            "text": "Associate **both** `dcr-sec` and `dcr-ops` to each VM (AMA natively supports **multi-homing** across multiple DCRs and workspaces)."
+          },
+          {
+            "id": "s4",
+            "text": "Verify data arrives in both `law-sec` and `law-ops` via KQL, then **uninstall the legacy MMA agent** to eliminate duplicate ingestion charges."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "- **AMA vs MMA:** **AMA** uses **Managed Identity** + **Data Collection Rules (DCRs)** (zero Workspace Keys!) and natively supports **multi-homing** by associating multiple DCRs (`dcr-sec -> law-sec` and `dcr-ops -> law-ops`) to the same VM.\n- **Cleanup:** Always uninstall legacy MMA after validating AMA to avoid duplicate log ingestion billing."
+    },
+    {
+      "id": "az104-hard-84",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "KQL Log Search Alert Evaluation Errors (summarize, bin, top vs order by)",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "You author an Azure Monitor **Log Search Alert (v2)** rule with the KQL query:\n`Heartbeat | summarize Count=count() by Computer, bin(TimeGenerated, 5m) | order by Count desc`\nand configure Alert Splitting by `Computer`. Which **TWO** behaviors / errors must you watch out for in Log Search Alerts? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Using **`bin(TimeGenerated, ...)`** or **`order by`** is valid for interactive KQL, **but** Log Search Alert **Metric Measurement** / **Number of results** rules evaluate their own `Aggregation granularity` window — if you include `bin(TimeGenerated, ...)` improperly or omit a numeric `AggregatedValue` column when required, or exceed dimension limits, the alert evaluation fails or misfires."
+        },
+        {
+          "key": "B",
+          "text": "Using **`top N by ...`** inside a Log Search Alert **truncates** results to `N` rows before alert splitting evaluates all `Computer` dimensions — causing silent missed alerts for servers ranked beyond `N` (whereas `summarize` without `top` preserves all groups)."
+        },
+        {
+          "key": "C",
+          "text": "KQL Log Search Alerts only support `top 10` and automatically fail if you use `summarize`."
+        },
+        {
+          "key": "D",
+          "text": "`bin(TimeGenerated, 5m)` is required in every Log Search Alert or Azure Monitor rejects the query."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "- **`top` Truncation Trap:** `top N` caps output rows before dimension splitting, silently dropping breached resources beyond rank `N`!\n- **`bin(TimeGenerated, ...)`:** Log Search Alerts already slice data by the rule's **Evaluation Frequency & Aggregation Granularity**; adding redundant `bin(TimeGenerated, ...)` or missing numeric `Measure` columns can break alert splitting or produce unexpected multi-bucket counts."
+    },
+    {
+      "id": "az104-hard-85",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Dynamic vs Static Metric Alerts & Alert Processing Rules vs Action Groups",
+      "questionType": "dropdown",
+      "question": "Operations wants smarter CPU alerting for an e-commerce site with predictable weekday spikes, plus a way to mute SMS/PagerDuty notifications during Sunday 02:00–04:00 maintenance **without** disabling alert rules. Configure the three components:",
+      "dropdownConfig": {
+        "promptTemplate": "1. Metric Alert threshold type that learns historical seasonality (weekday peaks vs weekend lows) automatically: [Target_A]\n2. Resource to **suppress notifications** on Sunday 02:00–04:00 while still letting alerts fire and log in Azure Monitor: [Target_B]\n3. Resource that defines **who** gets notified and **how** (Email, SMS, Webhook, Logic App): [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Threshold type",
+            "options": [
+              "Dynamic Thresholds (Medium/High/Low sensitivity)",
+              "Static Thresholds only",
+              "Activity Log Alert"
+            ],
+            "correct": "Dynamic Thresholds (Medium/High/Low sensitivity)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Scheduled suppression",
+            "options": [
+              "Alert Processing Rule (`Suppress notifications` on a recurring Sunday schedule)",
+              "Disable the Action Group manually every Sunday",
+              "Set Alert Rule Severity to Sev 4"
+            ],
+            "correct": "Alert Processing Rule (`Suppress notifications` on a recurring Sunday schedule)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Notification targets",
+            "options": [
+              "Action Group",
+              "Data Collection Rule (DCR)",
+              "Diagnostic Setting"
+            ],
+            "correct": "Action Group"
+          }
+        ]
+      },
+      "answerMarkdown": "- **Dynamic Thresholds:** Machine-learning baselines adapt to daily/weekly traffic seasonality (choose `High`/`Medium`/`Low` sensitivity).\n- **Alert Processing Rules:** Modify fired alerts on the fly — e.g., **suppress notifications during scheduled maintenance windows** (or add Action Groups at scale) *without* touching the underlying alert rules!\n- **Action Groups:** Define the notification/remediation endpoints (SMS, Email, Webhook, Runbook)."
+    },
+    {
+      "id": "az104-hard-86",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Network Watcher IP Flow Verify vs Next Hop vs Connection Troubleshoot",
+      "questionType": "reorder",
+      "question": "A VM `vm-web01` (`10.1.1.4`) cannot reach SQL VM `vm-sql01` (`10.2.1.10:1433`) in a peered VNet. Order the **4 Azure Network Watcher diagnostic steps** from fastest layer-by-layer check (NSG -> Route -> Live End-to-End Probe -> Packet Capture) to isolate the exact failure (ignoring invalid actions).",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "d1",
+            "text": "Run **Traffic Analytics** first because it performs real-time TCP SYN/ACK probes."
+          },
+          {
+            "id": "s1",
+            "text": "Run **IP Flow Verify** (`10.1.1.4 -> 10.2.1.10:1433 TCP`) to immediately confirm whether a Subnet or NIC **NSG rule** is denying the packet."
+          },
+          {
+            "id": "s2",
+            "text": "Run **Next Hop** (`Source: vm-web01`, `Dest: 10.2.1.10`) to confirm the effective route points to `VNetPeering` or your intended `VirtualAppliance` (not `None` or `Internet`)."
+          },
+          {
+            "id": "d2",
+            "text": "Run **VPN Troubleshoot** because peered VNets always require a Virtual Network Gateway."
+          },
+          {
+            "id": "s3",
+            "text": "Run **Connection Troubleshoot** (requires Network Watcher extension on `vm-web01`) to test live TCP reachability, hop-by-hop latency, and OS-level firewall drops on port `1433`."
+          },
+          {
+            "id": "s4",
+            "text": "If TCP still drops inside the guest OS or NVA, run **Packet Capture** on `vm-web01` / `vm-sql01` to inspect `.cap` frames."
+          }
+        ],
+        "correctOrder": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ]
+      },
+      "answerMarkdown": "**Network Watcher Triage Order:**\n1. **IP Flow Verify (`s1`):** Instant NSG allow/deny check (5-tuple).\n2. **Next Hop (`s2`):** Instant effective route check (`VNetPeering`, `VirtualAppliance`, `None`).\n3. **Connection Troubleshoot (`s3`):** Live end-to-end TCP/ICMP probe (catches **OS firewall** or NVA drops that NSG/UDR checks miss!).\n4. **Packet Capture (`s4`):** Deep `.cap` trace."
+    },
+    {
+      "id": "az104-hard-87",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Recovery Services Vault vs Backup Vault & MARS Agent Limitations",
+      "questionType": "single",
+      "question": "An administrator is designing backups across four workloads: (1) Azure VMs & Azure Files, (2) Standalone **Managed Disks** & **Azure Blobs**, (3) On-premises **Windows Server** files/folders using the **MARS agent**, and (4) On-premises **Linux** servers using the **MARS agent**. Which statement is **100% accurate**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Use a **Recovery Services Vault** for Azure VMs, Azure Files, and Windows **MARS**; use a **Backup Vault** (`Microsoft.DataProtection/backupVaults`) for Managed Disks & Azure Blobs; and note that the **MARS agent does NOT support Linux or Bare Metal Recovery (BMR)** (use **MABS** or **DPM** for Linux/BMR)."
+        },
+        {
+          "key": "B",
+          "text": "A **Recovery Services Vault** backs up Azure Blobs and Managed Disks natively, while the **MARS agent** supports both Windows and Ubuntu Linux."
+        },
+        {
+          "key": "C",
+          "text": "A **Backup Vault** is the modern replacement for Recovery Services Vault and backs up Azure VMs and Azure Site Recovery."
+        },
+        {
+          "key": "D",
+          "text": "The **MARS agent** supports full Bare Metal Recovery (BMR) of Linux and Windows servers directly to Azure without MABS."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "- **Recovery Services Vault:** Azure VMs, Azure Files, SQL/HANA in VM, **MARS** agent, MABS/DPM, and **Azure Site Recovery (ASR)**.\n- **Backup Vault:** Standalone **Managed Disks**, **Azure Blobs**, **AKS**, and **Azure Database for PostgreSQL Flexible Server**.\n- **MARS Agent Trap:** **Windows-only** (no Linux!), files/folders & Windows System State only — **no Bare Metal Recovery (BMR)** or application-aware SQL/Exchange (use MABS/DPM for those)."
+    },
+    {
+      "id": "az104-hard-88",
+      "examTrack": "AZ-104",
+      "difficultyLevel": "hard",
+      "domainId": "D5",
+      "section": "Azure Site Recovery (ASR) Cache Storage & Test Failover Isolated VNet",
+      "questionType": "dropdown",
+      "question": "You are configuring **Azure Site Recovery (ASR)** to replicate Azure VMs from `eastus` (Source) to `westus` (Target) and must run a quarterly DR drill during business hours without impacting production. Complete the three ASR architecture rules:",
+      "dropdownConfig": {
+        "promptTemplate": "1. Region where the **ASR Cache Storage Account** must reside to stage VM disk writes before replication: [Target_A]\n2. Virtual Network you MUST select when running an **ASR Test Failover** during business hours: [Target_B]\n3. Mandatory cleanup step in the Azure Portal after validating a **Test Failover**: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "ASR Cache Storage Region",
+            "options": [
+              "Source region (`eastus`), while target replica Managed Disks are created in the Target region (`westus`)",
+              "Target region (`westus`) only",
+              "Must be an Archive-tier Storage Account in a third witness region"
+            ],
+            "correct": "Source region (`eastus`), while target replica Managed Disks are created in the Target region (`westus`)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Test Failover VNet",
+            "options": [
+              "An **isolated non-production VNet** (never the production VNet or a peered production VNet, to prevent IP/DNS/AD conflicts)",
+              "The live production VNet in `eastus`",
+              "GatewaySubnet in the Hub VNet"
+            ],
+            "correct": "An **isolated non-production VNet** (never the production VNet or a peered production VNet, to prevent IP/DNS/AD conflicts)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Post-Test Failover Action",
+            "options": [
+              "Click **Cleanup test failover** in the Recovery Services Vault so ASR deletes the temporary test VMs and disks",
+              "Click **Commit** to permanently delete the `eastus` source VMs",
+              "Run `az vm deallocate` on the `eastus` source VMs"
+            ],
+            "correct": "Click **Cleanup test failover** in the Recovery Services Vault so ASR deletes the temporary test VMs and disks"
+          }
+        ]
+      },
+      "answerMarkdown": "- **Cache Storage Account:** Must be in the **Source region** (`eastus`) to buffer VM writes before shipping them to Target **replica Managed Disks** (`westus`).\n- **Test Failover:** Always use an **isolated VNet** (never production!) and always run **Cleanup test failover** afterward (only *Planned/Unplanned Failover* uses **Commit**)."
     }
   ]
 }
