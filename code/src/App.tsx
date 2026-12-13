@@ -19,16 +19,26 @@ import { TopicOverview } from './components/TopicOverview';
 import { ModuleViewer } from './components/ModuleViewer';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { GoogleTranslate } from './components/GoogleTranslate';
+import { CommandsView } from './components/CommandsView';
+import { PortsView } from './components/PortsView';
 
 type ModuleTab = 'notes' | 'scenarios' | 'qa' | 'mcq';
 
 type RouteState =
   | { view: 'home' }
+  | { view: 'commands' }
+  | { view: 'ports' }
   | { view: 'topic'; collectionId: string; topicId: string }
   | { view: 'module'; moduleId: string; tab?: ModuleTab; itemId?: string; anchor?: string };
 
 function parseHashRoute(): RouteState {
   const hash = window.location.hash;
+  if (hash === '#/commands' || hash.startsWith('#/commands?')) {
+    return { view: 'commands' };
+  }
+  if (hash === '#/ports' || hash.startsWith('#/ports?')) {
+    return { view: 'ports' };
+  }
   if (hash.startsWith('#/module/')) {
     const raw = hash.slice('#/module/'.length);
     const qIdx = raw.indexOf('?');
@@ -238,6 +248,24 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
+  const navigateToCommands = useCallback(() => {
+    window.location.hash = '#/commands';
+    setRoute({ view: 'commands' });
+    setFocusItemId(null);
+    setInitialModuleTab(null);
+    setFocusAnchor(null);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const navigateToPorts = useCallback(() => {
+    window.location.hash = '#/ports';
+    setRoute({ view: 'ports' });
+    setFocusItemId(null);
+    setInitialModuleTab(null);
+    setFocusAnchor(null);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
   const navigateToTopic = useCallback((collectionId: string, topicId: string) => {
     setFocusItemId(null);
     setInitialModuleTab(null);
@@ -312,8 +340,13 @@ export function App() {
         catalog={catalog}
         activeModuleId={activeModuleId}
         activeTopicKey={activeTopicKey}
+        activeTopPage={
+          route.view === 'commands' ? 'commands' : route.view === 'ports' ? 'ports' : null
+        }
         collapsedDesktop={sidebarCollapsed}
         onSelectHome={navigateHome}
+        onSelectCommands={navigateToCommands}
+        onSelectPorts={navigateToPorts}
         onSelectTopic={navigateToTopic}
         onSelectModule={(id) => navigateToModule(id)}
         isOpenMobile={mobileMenuOpen}
@@ -354,6 +387,24 @@ export function App() {
             >
               Workspace
             </button>
+
+            {route.view === 'commands' && (
+              <>
+                <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                <span className="font-semibold text-slate-900 truncate">
+                  Commands &amp; Flags
+                </span>
+              </>
+            )}
+
+            {route.view === 'ports' && (
+              <>
+                <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                <span className="font-semibold text-slate-900 truncate">
+                  Network Ports
+                </span>
+              </>
+            )}
 
             {currentTopicLookup && (
               <>
@@ -432,6 +483,10 @@ export function App() {
           key={
             route.view === 'home'
               ? 'home'
+              : route.view === 'commands'
+              ? 'commands'
+              : route.view === 'ports'
+              ? 'ports'
               : route.view === 'topic'
               ? `topic-${route.collectionId}-${route.topicId}`
               : `mod-${route.moduleId}`
@@ -449,6 +504,10 @@ export function App() {
               onSelectModule={(id) => navigateToModule(id)}
               onOpenSearch={() => setSearchOpen(true)}
             />
+          ) : route.view === 'commands' ? (
+            <CommandsView />
+          ) : route.view === 'ports' ? (
+            <PortsView />
           ) : route.view === 'topic' ? (
             currentTopicLookup ? (
               <TopicOverview

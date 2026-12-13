@@ -24,8 +24,11 @@ interface SidebarProps {
   catalog: Catalog;
   activeModuleId: string | null;
   activeTopicKey: string | null;
+  activeTopPage?: 'commands' | 'ports' | null;
   collapsedDesktop: boolean;
   onSelectHome: () => void;
+  onSelectCommands: () => void;
+  onSelectPorts: () => void;
   onSelectTopic: (collectionId: string, topicId: string) => void;
   onSelectModule: (moduleId: string) => void;
   isOpenMobile: boolean;
@@ -93,8 +96,11 @@ export function Sidebar({
   catalog,
   activeModuleId,
   activeTopicKey,
+  activeTopPage = null,
   collapsedDesktop,
   onSelectHome,
+  onSelectCommands,
+  onSelectPorts,
   onSelectTopic,
   onSelectModule,
   isOpenMobile,
@@ -438,7 +444,7 @@ export function Sidebar({
             onCloseMobile();
           }}
           className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
-            activeModuleId === null && activeTopicKey === null
+            activeModuleId === null && activeTopicKey === null && !activeTopPage
               ? 'bg-blue-50 text-blue-700'
               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
           }`}
@@ -467,6 +473,40 @@ export function Sidebar({
               <X className="w-3.5 h-3.5" />
             </button>
           )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectCommands();
+              onCloseMobile();
+            }}
+            className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
+              activeTopPage === 'commands'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-slate-50/70 text-slate-700 border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Terminal className="w-3.5 h-3.5 shrink-0" />
+            <span>Commands</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onSelectPorts();
+              onCloseMobile();
+            }}
+            className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
+              activeTopPage === 'ports'
+                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                : 'bg-slate-50/70 text-slate-700 border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Network className="w-3.5 h-3.5 shrink-0" />
+            <span>Ports</span>
+          </button>
         </div>
 
         {/* Section Visibility & Collapse Controls */}
