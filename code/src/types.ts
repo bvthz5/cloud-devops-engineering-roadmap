@@ -54,6 +54,8 @@ export interface QAItem {
   questionType?: ExamQuestionType;
   difficultyLevel?: 'easy' | 'hard';
   variantGroup?: string;
+  domainId?: 'D1' | 'D2' | 'D3';
+  domainLabel?: string;
   examTags?: string[];
   reorderConfig?: ReorderConfig;
   dropdownConfig?: DropdownConfig;

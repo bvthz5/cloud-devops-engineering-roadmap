@@ -1,5 +1,19 @@
 import type { QAItem } from '../types';
 
+export const AZ900_DURATION_SECONDS = 45 * 60; // Official AZ-900 active exam time: 45 minutes
+export const AZ900_TARGET_QUESTIONS = 45; // Real AZ-900 exam range: 40-60 questions (45 stratified)
+
+export const AZ900_DOMAINS: {
+  id: 'D1' | 'D2' | 'D3';
+  title: string;
+  weightRange: string;
+  targetCount: number;
+}[] = [
+  { id: 'D1', title: 'Describe Cloud Concepts', weightRange: '25–30%', targetCount: 12 },
+  { id: 'D2', title: 'Describe Azure Architecture & Services', weightRange: '35–40%', targetCount: 18 },
+  { id: 'D3', title: 'Describe Azure Management & Governance', weightRange: '30–35%', targetCount: 15 },
+];
+
 export type ExamDifficultyChoice = 'all' | 'easy' | 'hard';
 
 export interface DisplayOption {
@@ -260,21 +274,68 @@ export function buildExamSlate(
     rng
   );
 
-  // Hard slate target = ~24 items (Case Study + balanced multi-format mix); Easy slate target = ~25 items
-  const targetTotal = Math.min(
-    difficulty === 'hard' ? 24 : 25,
-    csQuestions.length + tier1.length + tier2.length + tier3.length
-  );
-
-  // Guarantee variety of Hard formats (`reorder`, `dropdown`, `multi`, `single`) when Hard mode is chosen
+  // Official AZ-900 pattern: 45 stratified questions (12 D1 [27%] + 18 D2 [40%] + 15 D3 [33%])
+  const totalAvailable = csQuestions.length + tier1.length + tier2.length + tier3.length;
+  const targetTotal = Math.min(AZ900_TARGET_QUESTIONS, totalAvailable);
   const needStandalone = Math.max(0, targetTotal - csQuestions.length);
   const orderedStandalone = [...tier1, ...tier2, ...tier3];
 
+  const hasDomainTags = orderedStandalone.some((q) => Boolean(q.domainId));
   let pickedStandalone: QAItem[] = [];
-  if (difficulty === 'hard' && orderedStandalone.length > needStandalone) {
-    const reorders = orderedStandalone.filter((q) => q.questionType === 'reorder').slice(0, 4);
-    const dropdowns = orderedStandalone.filter((q) => q.questionType === 'dropdown').slice(0, 4);
-    const multis = orderedStandalone.filter((q) => q.questionType === 'multi').slice(0, 4);
+
+  if (hasDomainTags) {
+    // Remaining domain quotas after counting included Case Study questions
+    const quotas: Record<'D1' | 'D2' | 'D3', number> = {
+      D1: Math.round((targetTotal * 12) / 45),
+      D2: Math.round((targetTotal * 18) / 45),
+      D3: Math.max(1, targetTotal - Math.round((targetTotal * 12) / 45) - Math.round((targetTotal * 18) / 45)),
+    };
+    for (const q of csQuestions) {
+      if (q.domainId && quotas[q.domainId] > 0) {
+        quotas[q.domainId]--;
+      }
+    }
+
+    // Prioritize format diversity in Hard mode (reorder/dropdown/multi) within domain quotas
+    const prioritized =
+      difficulty === 'hard'
+        ? [
+            ...orderedStandalone.filter((q) => q.questionType === 'reorder'),
+            ...orderedStandalone.filter((q) => q.questionType === 'dropdown'),
+            ...orderedStandalone.filter((q) => q.questionType === 'multi'),
+            ...orderedStandalone.filter((q) => (q.questionType || 'single') === 'single'),
+          ]
+        : orderedStandalone;
+
+    const chosenSet = new Set<string>();
+    for (const dom of ['D1', 'D2', 'D3'] as const) {
+      const domItems = prioritized.filter((q) => (q.domainId || 'D2') === dom);
+      for (const q of domItems) {
+        if (quotas[dom] <= 0) break;
+        if (!chosenSet.has(q.id)) {
+          chosenSet.add(q.id);
+          pickedStandalone.push(q);
+          quotas[dom]--;
+        }
+      }
+    }
+
+    // Top up if any domain had fewer items than quota
+    if (pickedStandalone.length < needStandalone) {
+      for (const q of orderedStandalone) {
+        if (pickedStandalone.length >= needStandalone) break;
+        if (!chosenSet.has(q.id)) {
+          chosenSet.add(q.id);
+          pickedStandalone.push(q);
+        }
+      }
+    }
+
+    pickedStandalone = shuffleWithRng(pickedStandalone, rng);
+  } else if (difficulty === 'hard' && orderedStandalone.length > needStandalone) {
+    const reorders = orderedStandalone.filter((q) => q.questionType === 'reorder').slice(0, 5);
+    const dropdowns = orderedStandalone.filter((q) => q.questionType === 'dropdown').slice(0, 5);
+    const multis = orderedStandalone.filter((q) => q.questionType === 'multi').slice(0, 5);
     const chosenIds = new Set([...reorders, ...dropdowns, ...multis].map((q) => q.id));
     const singles = orderedStandalone.filter((q) => !chosenIds.has(q.id));
     pickedStandalone = [...reorders, ...dropdowns, ...multis, ...singles].slice(0, needStandalone);

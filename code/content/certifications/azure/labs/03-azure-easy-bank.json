@@ -9,14 +9,33 @@
       "selectCount": 2,
       "question": "What are **two** basic services provided by all cloud providers? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Application development" },
-        { "key": "B", "text": "Colocation" },
-        { "key": "C", "text": "Compute" },
-        { "key": "D", "text": "Storage" },
-        { "key": "E", "text": "Physical printer management" }
+        {
+          "key": "A",
+          "text": "Application development"
+        },
+        {
+          "key": "B",
+          "text": "Colocation"
+        },
+        {
+          "key": "C",
+          "text": "Compute"
+        },
+        {
+          "key": "D",
+          "text": "Storage"
+        },
+        {
+          "key": "E",
+          "text": "Physical printer management"
+        }
       ],
-      "correctOptions": ["C", "D"],
-      "answerMarkdown": "**Compute** and **Storage** are the two foundational IT services offered by every cloud provider over the internet."
+      "correctOptions": [
+        "C",
+        "D"
+      ],
+      "answerMarkdown": "**Compute** and **Storage** are the two foundational IT services offered by every cloud provider over the internet.",
+      "domainId": "D1"
     },
     {
       "id": "ez-02",
@@ -25,13 +44,26 @@
       "questionType": "single",
       "question": "What is an advantage of cloud computing compared to on-premises deployments?",
       "options": [
-        { "key": "A", "text": "You can scale more quickly." },
-        { "key": "B", "text": "You can work from multiple workstations." },
-        { "key": "C", "text": "You have full access in case of an internet outage." },
-        { "key": "D", "text": "You own your physical CPUs." }
+        {
+          "key": "A",
+          "text": "You can scale more quickly."
+        },
+        {
+          "key": "B",
+          "text": "You can work from multiple workstations."
+        },
+        {
+          "key": "C",
+          "text": "You have full access in case of an internet outage."
+        },
+        {
+          "key": "D",
+          "text": "You own your physical CPUs."
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "Cloud platforms provision compute and storage rapidly on demand, letting you **scale much faster** than buying and installing on-premises hardware."
+      "answerMarkdown": "Cloud platforms provision compute and storage rapidly on demand, letting you **scale much faster** than buying and installing on-premises hardware.",
+      "domainId": "D1"
     },
     {
       "id": "ez-03",
@@ -56,7 +88,8 @@
           }
         ]
       },
-      "answerMarkdown": "**Capital expenditures (CapEx)** are upfront investments in physical assets like servers and hardware. Cloud usage follows **OpEx** (pay as you consume)."
+      "answerMarkdown": "**Capital expenditures (CapEx)** are upfront investments in physical assets like servers and hardware. Cloud usage follows **OpEx** (pay as you consume).",
+      "domainId": "D1"
     },
     {
       "id": "ez-03b",
@@ -66,13 +99,26 @@
       "questionType": "single",
       "question": "An organization shifts from buying datacenter servers every 5 years to paying monthly only for VM compute hours consumed. What financial shift does this illustrate?",
       "options": [
-        { "key": "A", "text": "Moving from OpEx to CapEx" },
-        { "key": "B", "text": "Moving from CapEx to OpEx" },
-        { "key": "C", "text": "Eliminating consumption billing" },
-        { "key": "D", "text": "Shifting to physical colocation leases" }
+        {
+          "key": "A",
+          "text": "Moving from OpEx to CapEx"
+        },
+        {
+          "key": "B",
+          "text": "Moving from CapEx to OpEx"
+        },
+        {
+          "key": "C",
+          "text": "Eliminating consumption billing"
+        },
+        {
+          "key": "D",
+          "text": "Shifting to physical colocation leases"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "Cloud pay-as-you-go shifts infrastructure spend from upfront **CapEx** (buying physical gear) to ongoing **OpEx** (operating expenses)."
+      "answerMarkdown": "Cloud pay-as-you-go shifts infrastructure spend from upfront **CapEx** (buying physical gear) to ongoing **OpEx** (operating expenses).",
+      "domainId": "D1"
     },
     {
       "id": "ez-04",
@@ -81,13 +127,26 @@
       "questionType": "single",
       "question": "Which cloud deployment model are you using if you have servers physically located at your organization's on-site datacenter, and you migrate a few of the servers to the cloud?",
       "options": [
-        { "key": "A", "text": "Hybrid cloud" },
-        { "key": "B", "text": "Private cloud" },
-        { "key": "C", "text": "Public cloud" },
-        { "key": "D", "text": "Serverless-only cloud" }
+        {
+          "key": "A",
+          "text": "Hybrid cloud"
+        },
+        {
+          "key": "B",
+          "text": "Private cloud"
+        },
+        {
+          "key": "C",
+          "text": "Public cloud"
+        },
+        {
+          "key": "D",
+          "text": "Serverless-only cloud"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "Connecting an on-premises private datacenter with public cloud resources creates a **hybrid cloud**."
+      "answerMarkdown": "Connecting an on-premises private datacenter with public cloud resources creates a **hybrid cloud**.",
+      "domainId": "D1"
     },
     {
       "id": "ez-05",
@@ -96,13 +155,26 @@
       "questionType": "single",
       "question": "You plan to deploy several virtual machines to a cloud. For which task is the **cloud provider** responsible?",
       "options": [
-        { "key": "A", "text": "Configuring the operating system on the virtual machines" },
-        { "key": "B", "text": "Installing applications on the virtual machines" },
-        { "key": "C", "text": "Managing physical datacenters and hardware" },
-        { "key": "D", "text": "Securing customer data stored inside the virtual machines" }
+        {
+          "key": "A",
+          "text": "Configuring the operating system on the virtual machines"
+        },
+        {
+          "key": "B",
+          "text": "Installing applications on the virtual machines"
+        },
+        {
+          "key": "C",
+          "text": "Managing physical datacenters and hardware"
+        },
+        {
+          "key": "D",
+          "text": "Securing customer data stored inside the virtual machines"
+        }
       ],
       "correctOption": "C",
-      "answerMarkdown": "In **IaaS** (Virtual Machines), Microsoft always manages **physical datacenters, hardware, and physical hosts**, while you manage OS, apps, and data."
+      "answerMarkdown": "In **IaaS** (Virtual Machines), Microsoft always manages **physical datacenters, hardware, and physical hosts**, while you manage OS, apps, and data.",
+      "domainId": "D1"
     },
     {
       "id": "ez-06",
@@ -111,13 +183,26 @@
       "questionType": "single",
       "question": "Deploying and configuring cloud-based resources quickly as business requirements change is called:",
       "options": [
-        { "key": "A", "text": "Agility" },
-        { "key": "B", "text": "Elasticity" },
-        { "key": "C", "text": "High availability" },
-        { "key": "D", "text": "Scalability" }
+        {
+          "key": "A",
+          "text": "Agility"
+        },
+        {
+          "key": "B",
+          "text": "Elasticity"
+        },
+        {
+          "key": "C",
+          "text": "High availability"
+        },
+        {
+          "key": "D",
+          "text": "Scalability"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Agility** is the speed at which you can rapidly deploy, reconfigure, and retire cloud resources as business needs change."
+      "answerMarkdown": "**Agility** is the speed at which you can rapidly deploy, reconfigure, and retire cloud resources as business needs change.",
+      "domainId": "D1"
     },
     {
       "id": "ez-07",
@@ -126,13 +211,26 @@
       "questionType": "single",
       "question": "Automatically scaling an application to ensure it has the resources needed to meet dynamic customer demands is an example of:",
       "options": [
-        { "key": "A", "text": "Agility" },
-        { "key": "B", "text": "Elasticity" },
-        { "key": "C", "text": "Geo-distribution" },
-        { "key": "D", "text": "High availability" }
+        {
+          "key": "A",
+          "text": "Agility"
+        },
+        {
+          "key": "B",
+          "text": "Elasticity"
+        },
+        {
+          "key": "C",
+          "text": "Geo-distribution"
+        },
+        {
+          "key": "D",
+          "text": "High availability"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "**Elasticity** is the cloud's ability to automatically scale resources up/out and back down/in dynamically as demand shifts."
+      "answerMarkdown": "**Elasticity** is the cloud's ability to automatically scale resources up/out and back down/in dynamically as demand shifts.",
+      "domainId": "D1"
     },
     {
       "id": "ez-08",
@@ -141,13 +239,26 @@
       "questionType": "single",
       "question": "Increasing the capacity of an application by adding additional virtual machines is called:",
       "options": [
-        { "key": "A", "text": "Agility" },
-        { "key": "B", "text": "High availability" },
-        { "key": "C", "text": "Horizontal scaling" },
-        { "key": "D", "text": "Vertical scaling" }
+        {
+          "key": "A",
+          "text": "Agility"
+        },
+        {
+          "key": "B",
+          "text": "High availability"
+        },
+        {
+          "key": "C",
+          "text": "Horizontal scaling"
+        },
+        {
+          "key": "D",
+          "text": "Vertical scaling"
+        }
       ],
       "correctOption": "C",
-      "answerMarkdown": "Adding **more VM/container instances** is **horizontal scaling (scale out)**. Upgrading CPU/RAM on a single VM is **vertical scaling**."
+      "answerMarkdown": "Adding **more VM/container instances** is **horizontal scaling (scale out)**. Upgrading CPU/RAM on a single VM is **vertical scaling**.",
+      "domainId": "D1"
     },
     {
       "id": "ez-09",
@@ -156,13 +267,26 @@
       "questionType": "single",
       "question": "Which cloud benefit is achieved by distributing cloud resources across multiple Azure regions?",
       "options": [
-        { "key": "A", "text": "Economies of scale" },
-        { "key": "B", "text": "High availability" },
-        { "key": "C", "text": "Vertical scaling" },
-        { "key": "D", "text": "CapEx reduction alone" }
+        {
+          "key": "A",
+          "text": "Economies of scale"
+        },
+        {
+          "key": "B",
+          "text": "High availability"
+        },
+        {
+          "key": "C",
+          "text": "Vertical scaling"
+        },
+        {
+          "key": "D",
+          "text": "CapEx reduction alone"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "Spreading workloads across multiple regions ensures applications remain online if one region goes down (**High availability**)."
+      "answerMarkdown": "Spreading workloads across multiple regions ensures applications remain online if one region goes down (**High availability**).",
+      "domainId": "D1"
     },
     {
       "id": "ez-10",
@@ -172,13 +296,29 @@
       "selectCount": 2,
       "question": "In which **two** deployment models are customers responsible for managing operating systems that host applications? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Infrastructure as a service (IaaS)" },
-        { "key": "B", "text": "On-premises" },
-        { "key": "C", "text": "Platform as a service (PaaS)" },
-        { "key": "D", "text": "Software as a service (SaaS)" }
+        {
+          "key": "A",
+          "text": "Infrastructure as a service (IaaS)"
+        },
+        {
+          "key": "B",
+          "text": "On-premises"
+        },
+        {
+          "key": "C",
+          "text": "Platform as a service (PaaS)"
+        },
+        {
+          "key": "D",
+          "text": "Software as a service (SaaS)"
+        }
       ],
-      "correctOptions": ["A", "B"],
-      "answerMarkdown": "Customers patch and manage the operating system in **On-premises** datacenters and **IaaS** VMs. In PaaS and SaaS, the cloud provider manages the OS."
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "Customers patch and manage the operating system in **On-premises** datacenters and **IaaS** VMs. In PaaS and SaaS, the cloud provider manages the OS.",
+      "domainId": "D1"
     },
     {
       "id": "ez-11",
@@ -187,13 +327,26 @@
       "questionType": "single",
       "question": "Which type of cloud service model is typically licensed through a monthly or annual subscription per user?",
       "options": [
-        { "key": "A", "text": "Infrastructure as a service (IaaS)" },
-        { "key": "B", "text": "Platform as a service (PaaS)" },
-        { "key": "C", "text": "Software as a service (SaaS)" },
-        { "key": "D", "text": "Bare-metal colocation" }
+        {
+          "key": "A",
+          "text": "Infrastructure as a service (IaaS)"
+        },
+        {
+          "key": "B",
+          "text": "Platform as a service (PaaS)"
+        },
+        {
+          "key": "C",
+          "text": "Software as a service (SaaS)"
+        },
+        {
+          "key": "D",
+          "text": "Bare-metal colocation"
+        }
       ],
       "correctOption": "C",
-      "answerMarkdown": "**Software as a service (SaaS)** (such as Microsoft 365 or CRM tools) is typically licensed via monthly or annual user subscriptions."
+      "answerMarkdown": "**Software as a service (SaaS)** (such as Microsoft 365 or CRM tools) is typically licensed via monthly or annual user subscriptions.",
+      "domainId": "D1"
     },
     {
       "id": "ez-12",
@@ -202,13 +355,26 @@
       "questionType": "single",
       "question": "Which cloud service model is used by **Azure SQL Database**?",
       "options": [
-        { "key": "A", "text": "Infrastructure as a service (IaaS)" },
-        { "key": "B", "text": "Platform as a service (PaaS)" },
-        { "key": "C", "text": "Software as a service (SaaS)" },
-        { "key": "D", "text": "On-premises private cloud" }
+        {
+          "key": "A",
+          "text": "Infrastructure as a service (IaaS)"
+        },
+        {
+          "key": "B",
+          "text": "Platform as a service (PaaS)"
+        },
+        {
+          "key": "C",
+          "text": "Software as a service (SaaS)"
+        },
+        {
+          "key": "D",
+          "text": "On-premises private cloud"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "**Azure SQL Database** is a fully managed **PaaS** relational database where Microsoft handles OS and SQL engine patching."
+      "answerMarkdown": "**Azure SQL Database** is a fully managed **PaaS** relational database where Microsoft handles OS and SQL engine patching.",
+      "domainId": "D1"
     },
     {
       "id": "ez-13",
@@ -217,13 +383,26 @@
       "questionType": "single",
       "question": "Which Azure service uses the **Infrastructure as a service (IaaS)** cloud service model?",
       "options": [
-        { "key": "A", "text": "Azure App Service" },
-        { "key": "B", "text": "Azure Cosmos DB" },
-        { "key": "C", "text": "Azure Virtual Machines" },
-        { "key": "D", "text": "Microsoft 365" }
+        {
+          "key": "A",
+          "text": "Azure App Service"
+        },
+        {
+          "key": "B",
+          "text": "Azure Cosmos DB"
+        },
+        {
+          "key": "C",
+          "text": "Azure Virtual Machines"
+        },
+        {
+          "key": "D",
+          "text": "Microsoft 365"
+        }
       ],
       "correctOption": "C",
-      "answerMarkdown": "**Azure Virtual Machines** are **IaaS**; App Service and Cosmos DB are **PaaS**; Microsoft 365 is **SaaS**."
+      "answerMarkdown": "**Azure Virtual Machines** are **IaaS**; App Service and Cosmos DB are **PaaS**; Microsoft 365 is **SaaS**.",
+      "domainId": "D1"
     },
     {
       "id": "ez-14",
@@ -233,13 +412,29 @@
       "selectCount": 2,
       "question": "Which **two** factors directly affect Azure billing costs? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Number of Azure Portal dashboards created" },
-        { "key": "B", "text": "Date and time of day (for standard pay-as-you-go VMs)" },
-        { "key": "C", "text": "Resource location (Azure region)" },
-        { "key": "D", "text": "Resource usage (consumption)" }
+        {
+          "key": "A",
+          "text": "Number of Azure Portal dashboards created"
+        },
+        {
+          "key": "B",
+          "text": "Date and time of day (for standard pay-as-you-go VMs)"
+        },
+        {
+          "key": "C",
+          "text": "Resource location (Azure region)"
+        },
+        {
+          "key": "D",
+          "text": "Resource usage (consumption)"
+        }
       ],
-      "correctOptions": ["C", "D"],
-      "answerMarkdown": "**Resource location** (power/tax/region pricing differences) and **resource usage** (compute hours, GBs, egress) directly affect your Azure bill."
+      "correctOptions": [
+        "C",
+        "D"
+      ],
+      "answerMarkdown": "**Resource location** (power/tax/region pricing differences) and **resource usage** (compute hours, GBs, egress) directly affect your Azure bill.",
+      "domainId": "D3"
     },
     {
       "id": "ez-15",
@@ -249,13 +444,29 @@
       "selectCount": 2,
       "question": "Which are **two** common scenarios for using Azure **resource tags**? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Associating costs with different environments (Prod, Dev, Test)" },
-        { "key": "B", "text": "Categorizing costs by department or cost center" },
-        { "key": "C", "text": "Automatically failing over databases across regions" },
-        { "key": "D", "text": "Encrypting VM operating system disks" }
+        {
+          "key": "A",
+          "text": "Associating costs with different environments (Prod, Dev, Test)"
+        },
+        {
+          "key": "B",
+          "text": "Categorizing costs by department or cost center"
+        },
+        {
+          "key": "C",
+          "text": "Automatically failing over databases across regions"
+        },
+        {
+          "key": "D",
+          "text": "Encrypting VM operating system disks"
+        }
       ],
-      "correctOptions": ["A", "B"],
-      "answerMarkdown": "Tags add `Name: Value` metadata to group and report costs across **environments** and **departments/cost centers**."
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "Tags add `Name: Value` metadata to group and report costs across **environments** and **departments/cost centers**.",
+      "domainId": "D3"
     },
     {
       "id": "ez-16",
@@ -264,13 +475,26 @@
       "questionType": "single",
       "question": "You plan to build a **new** solution in Azure that will use PaaS products. What should you use to estimate the monthly costs before deploying?",
       "options": [
-        { "key": "A", "text": "Azure Advisor" },
-        { "key": "B", "text": "Azure Cost Management" },
-        { "key": "C", "text": "Azure Pricing calculator" },
-        { "key": "D", "text": "Azure Service Health" }
+        {
+          "key": "A",
+          "text": "Azure Advisor"
+        },
+        {
+          "key": "B",
+          "text": "Azure Cost Management"
+        },
+        {
+          "key": "C",
+          "text": "Azure Pricing calculator"
+        },
+        {
+          "key": "D",
+          "text": "Azure Service Health"
+        }
       ],
       "correctOption": "C",
-      "answerMarkdown": "Use the **Azure Pricing calculator** to estimate costs *before* provisioning; Cost Management tracks spend *after* resources exist."
+      "answerMarkdown": "Use the **Azure Pricing calculator** to estimate costs *before* provisioning; Cost Management tracks spend *after* resources exist.",
+      "domainId": "D3"
     },
     {
       "id": "ez-17",
@@ -295,7 +519,8 @@
           }
         ]
       },
-      "answerMarkdown": "**Resource tags** attach billing metadata like `CostCenter` and `Project` to Azure resources for Cost Analysis reporting."
+      "answerMarkdown": "**Resource tags** attach billing metadata like `CostCenter` and `Project` to Azure resources for Cost Analysis reporting.",
+      "domainId": "D3"
     },
     {
       "id": "ez-17b",
@@ -305,13 +530,26 @@
       "questionType": "single",
       "question": "Which governance tool requires a `CostCenter` metadata label on every new Azure resource?",
       "options": [
-        { "key": "A", "text": "Azure Policy enforcing resource tags" },
-        { "key": "B", "text": "Azure Availability Sets" },
-        { "key": "C", "text": "Azure Resource Locks" },
-        { "key": "D", "text": "Azure Bastion" }
+        {
+          "key": "A",
+          "text": "Azure Policy enforcing resource tags"
+        },
+        {
+          "key": "B",
+          "text": "Azure Availability Sets"
+        },
+        {
+          "key": "C",
+          "text": "Azure Resource Locks"
+        },
+        {
+          "key": "D",
+          "text": "Azure Bastion"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Tags** store the `CostCenter` metadata, and **Azure Policy** enforces that tags exist (or auto-remediates missing tags)."
+      "answerMarkdown": "**Tags** store the `CostCenter` metadata, and **Azure Policy** enforces that tags exist (or auto-remediates missing tags).",
+      "domainId": "D3"
     },
     {
       "id": "ez-18",
@@ -320,13 +558,26 @@
       "questionType": "single",
       "question": "You need to recommend a solution for Azure VM deployments that enforces company standards across virtual machines. What should you recommend?",
       "options": [
-        { "key": "A", "text": "Microsoft Intune compliance policy" },
-        { "key": "B", "text": "Azure Cost Management" },
-        { "key": "C", "text": "Azure Resource Lock" },
-        { "key": "D", "text": "Azure Policy" }
+        {
+          "key": "A",
+          "text": "Microsoft Intune compliance policy"
+        },
+        {
+          "key": "B",
+          "text": "Azure Cost Management"
+        },
+        {
+          "key": "C",
+          "text": "Azure Resource Lock"
+        },
+        {
+          "key": "D",
+          "text": "Azure Policy"
+        }
       ],
       "correctOption": "D",
-      "answerMarkdown": "**Azure Policy** evaluates and enforces organizational resource standards (locations, SKUs, tags, security configs) across Azure."
+      "answerMarkdown": "**Azure Policy** evaluates and enforces organizational resource standards (locations, SKUs, tags, security configs) across Azure.",
+      "domainId": "D3"
     },
     {
       "id": "ez-19",
@@ -335,13 +586,26 @@
       "questionType": "single",
       "question": "You need to ensure Azure VMs can be deployed ONLY if they have 4 or fewer vCPUs, and restrict deployment to a specific Azure region. What should you implement?",
       "options": [
-        { "key": "A", "text": "Azure Policy" },
-        { "key": "B", "text": "Resource locks" },
-        { "key": "C", "text": "Resource tags" },
-        { "key": "D", "text": "Conditional Access" }
+        {
+          "key": "A",
+          "text": "Azure Policy"
+        },
+        {
+          "key": "B",
+          "text": "Resource locks"
+        },
+        {
+          "key": "C",
+          "text": "Resource tags"
+        },
+        {
+          "key": "D",
+          "text": "Conditional Access"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Azure Policy** restricts allowed VM SKUs (sizes/vCPUs) and allowed Azure regions at deployment time."
+      "answerMarkdown": "**Azure Policy** restricts allowed VM SKUs (sizes/vCPUs) and allowed Azure regions at deployment time.",
+      "domainId": "D3"
     },
     {
       "id": "ez-20",
@@ -365,7 +629,8 @@
           }
         ]
       },
-      "answerMarkdown": "Resource locks (`Delete` / `ReadOnly`) can be applied at three scopes: **subscription**, **resource group**, or **individual resource**."
+      "answerMarkdown": "Resource locks (`Delete` / `ReadOnly`) can be applied at three scopes: **subscription**, **resource group**, or **individual resource**.",
+      "domainId": "D3"
     },
     {
       "id": "ez-21",
@@ -375,13 +640,29 @@
       "selectCount": 2,
       "question": "Which **two** actions can be performed by using the **Azure portal**? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Change the Availability Zone of an existing running VM in-place" },
-        { "key": "B", "text": "Create new Azure resources" },
-        { "key": "C", "text": "Assign RBAC deny assignments manually from Portal IAM" },
-        { "key": "D", "text": "Create a Microsoft Entra user" }
+        {
+          "key": "A",
+          "text": "Change the Availability Zone of an existing running VM in-place"
+        },
+        {
+          "key": "B",
+          "text": "Create new Azure resources"
+        },
+        {
+          "key": "C",
+          "text": "Assign RBAC deny assignments manually from Portal IAM"
+        },
+        {
+          "key": "D",
+          "text": "Create a Microsoft Entra user"
+        }
       ],
-      "correctOptions": ["B", "D"],
-      "answerMarkdown": "You can **create new resources** and **create Microsoft Entra users** in the Azure portal. Availability Zones are immutable after VM creation."
+      "correctOptions": [
+        "B",
+        "D"
+      ],
+      "answerMarkdown": "You can **create new resources** and **create Microsoft Entra users** in the Azure portal. Availability Zones are immutable after VM creation.",
+      "domainId": "D3"
     },
     {
       "id": "ez-22",
@@ -390,13 +671,26 @@
       "questionType": "single",
       "question": "What should you use to access **Azure Cloud Shell**?",
       "options": [
-        { "key": "A", "text": "A web browser" },
-        { "key": "B", "text": "Remote Desktop Protocol (RDP)" },
-        { "key": "C", "text": "Only local PowerShell ISE" },
-        { "key": "D", "text": "SSH over port 22 directly to ARM" }
+        {
+          "key": "A",
+          "text": "A web browser"
+        },
+        {
+          "key": "B",
+          "text": "Remote Desktop Protocol (RDP)"
+        },
+        {
+          "key": "C",
+          "text": "Only local PowerShell ISE"
+        },
+        {
+          "key": "D",
+          "text": "SSH over port 22 directly to ARM"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Azure Cloud Shell** is an interactive, pre-authenticated shell accessed directly inside **a web browser** via the Azure portal or `shell.azure.com`."
+      "answerMarkdown": "**Azure Cloud Shell** is an interactive, pre-authenticated shell accessed directly inside **a web browser** via the Azure portal or `shell.azure.com`.",
+      "domainId": "D3"
     },
     {
       "id": "ez-23",
@@ -405,13 +699,26 @@
       "questionType": "single",
       "question": "A team of Linux administrators wants to manage Azure resources using the **Bash** shell. What should you recommend?",
       "options": [
-        { "key": "A", "text": "Azure CLI" },
-        { "key": "B", "text": "Azure PowerShell" },
-        { "key": "C", "text": "Microsoft Purview" },
-        { "key": "D", "text": "Azure Service Health" }
+        {
+          "key": "A",
+          "text": "Azure CLI"
+        },
+        {
+          "key": "B",
+          "text": "Azure PowerShell"
+        },
+        {
+          "key": "C",
+          "text": "Microsoft Purview"
+        },
+        {
+          "key": "D",
+          "text": "Azure Service Health"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Azure CLI** uses Bash-friendly syntax (`az ...`), making it the ideal choice for Linux administrators."
+      "answerMarkdown": "**Azure CLI** uses Bash-friendly syntax (`az ...`), making it the ideal choice for Linux administrators.",
+      "domainId": "D3"
     },
     {
       "id": "ez-24",
@@ -420,13 +727,26 @@
       "questionType": "single",
       "question": "You have on-premises servers and need to centrally manage, govern, and secure them from Azure **without migrating them to Azure**. What should you use?",
       "options": [
-        { "key": "A", "text": "Azure Advisor" },
-        { "key": "B", "text": "Azure Arc" },
-        { "key": "C", "text": "Azure Monitor" },
-        { "key": "D", "text": "Azure Service Health" }
+        {
+          "key": "A",
+          "text": "Azure Advisor"
+        },
+        {
+          "key": "B",
+          "text": "Azure Arc"
+        },
+        {
+          "key": "C",
+          "text": "Azure Monitor"
+        },
+        {
+          "key": "D",
+          "text": "Azure Service Health"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "**Azure Arc** projects on-premises and multicloud servers/Kubernetes clusters into Azure Resource Manager for unified governance."
+      "answerMarkdown": "**Azure Arc** projects on-premises and multicloud servers/Kubernetes clusters into Azure Resource Manager for unified governance.",
+      "domainId": "D3"
     },
     {
       "id": "ez-25",
@@ -435,13 +755,26 @@
       "questionType": "single",
       "question": "You need to receive notifications whenever Microsoft identifies new recommendations for **reducing your Azure costs**. Which tool should you use?",
       "options": [
-        { "key": "A", "text": "Azure Advisor" },
-        { "key": "B", "text": "Azure Monitor" },
-        { "key": "C", "text": "Azure Service Health" },
-        { "key": "D", "text": "Log Analytics" }
+        {
+          "key": "A",
+          "text": "Azure Advisor"
+        },
+        {
+          "key": "B",
+          "text": "Azure Monitor"
+        },
+        {
+          "key": "C",
+          "text": "Azure Service Health"
+        },
+        {
+          "key": "D",
+          "text": "Log Analytics"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Azure Advisor** evaluates live resources and issues best-practice recommendations across **Cost, Reliability, Security, Operational Excellence, and Performance**."
+      "answerMarkdown": "**Azure Advisor** evaluates live resources and issues best-practice recommendations across **Cost, Reliability, Security, Operational Excellence, and Performance**.",
+      "domainId": "D3"
     },
     {
       "id": "ez-26",
@@ -450,13 +783,26 @@
       "questionType": "single",
       "question": "You need a custom solution that watches metric thresholds (like CPU > 80%) and triggers autoscaling or notifications automatically. What should you include?",
       "options": [
-        { "key": "A", "text": "Azure Policy" },
-        { "key": "B", "text": "Azure Advisor" },
-        { "key": "C", "text": "Azure Monitor" },
-        { "key": "D", "text": "Azure Service Health" }
+        {
+          "key": "A",
+          "text": "Azure Policy"
+        },
+        {
+          "key": "B",
+          "text": "Azure Advisor"
+        },
+        {
+          "key": "C",
+          "text": "Azure Monitor"
+        },
+        {
+          "key": "D",
+          "text": "Azure Service Health"
+        }
       ],
       "correctOption": "C",
-      "answerMarkdown": "**Azure Monitor** tracks telemetry/metrics and fires alerts or autoscale rules when metric thresholds are crossed."
+      "answerMarkdown": "**Azure Monitor** tracks telemetry/metrics and fires alerts or autoscale rules when metric thresholds are crossed.",
+      "domainId": "D3"
     },
     {
       "id": "ez-27",
@@ -465,13 +811,26 @@
       "questionType": "single",
       "question": "Inside Azure Service Health, which view should you proactively review for **planned maintenance, service retirements, and breaking changes** affecting your resources?",
       "options": [
-        { "key": "A", "text": "Application Insights" },
-        { "key": "B", "text": "Azure Status" },
-        { "key": "C", "text": "Health advisories" },
-        { "key": "D", "text": "Azure Pricing calculator" }
+        {
+          "key": "A",
+          "text": "Application Insights"
+        },
+        {
+          "key": "B",
+          "text": "Azure Status"
+        },
+        {
+          "key": "C",
+          "text": "Health advisories"
+        },
+        {
+          "key": "D",
+          "text": "Azure Pricing calculator"
+        }
       ],
       "correctOption": "C",
-      "answerMarkdown": "**Health advisories** inside **Azure Service Health** warn you proactively about service retirements, quota changes, and breaking changes."
+      "answerMarkdown": "**Health advisories** inside **Azure Service Health** warn you proactively about service retirements, quota changes, and breaking changes.",
+      "domainId": "D3"
     },
     {
       "id": "ez-28",
@@ -480,13 +839,26 @@
       "questionType": "single",
       "question": "What is the logical container used to combine and organize related Azure resources within a subscription?",
       "options": [
-        { "key": "A", "text": "A management group" },
-        { "key": "B", "text": "A resource group" },
-        { "key": "C", "text": "Azure Resource Manager (ARM)" },
-        { "key": "D", "text": "An Azure region" }
+        {
+          "key": "A",
+          "text": "A management group"
+        },
+        {
+          "key": "B",
+          "text": "A resource group"
+        },
+        {
+          "key": "C",
+          "text": "Azure Resource Manager (ARM)"
+        },
+        {
+          "key": "D",
+          "text": "An Azure region"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "A **resource group** is the logical container holding related Azure resources in one subscription."
+      "answerMarkdown": "A **resource group** is the logical container holding related Azure resources in one subscription.",
+      "domainId": "D2"
     },
     {
       "id": "ez-29",
@@ -496,13 +868,29 @@
       "selectCount": 2,
       "question": "Which **two** components are created inside an Azure subscription? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Microsoft Entra user accounts" },
-        { "key": "B", "text": "Management groups" },
-        { "key": "C", "text": "Resource groups" },
-        { "key": "D", "text": "Resources" }
+        {
+          "key": "A",
+          "text": "Microsoft Entra user accounts"
+        },
+        {
+          "key": "B",
+          "text": "Management groups"
+        },
+        {
+          "key": "C",
+          "text": "Resource groups"
+        },
+        {
+          "key": "D",
+          "text": "Resources"
+        }
       ],
-      "correctOptions": ["C", "D"],
-      "answerMarkdown": "**Resource groups** and individual **resources** live inside a subscription. Management groups sit *above* subscriptions, and Entra users live in the Microsoft Entra tenant."
+      "correctOptions": [
+        "C",
+        "D"
+      ],
+      "answerMarkdown": "**Resource groups** and individual **resources** live inside a subscription. Management groups sit *above* subscriptions, and Entra users live in the Microsoft Entra tenant.",
+      "domainId": "D2"
     },
     {
       "id": "ez-30",
@@ -511,13 +899,26 @@
       "questionType": "single",
       "question": "Which Azure feature replicates data/updates across geographies at least 300 miles apart to ensure continuity during a natural disaster?",
       "options": [
-        { "key": "A", "text": "Availability sets" },
-        { "key": "B", "text": "Availability zones" },
-        { "key": "C", "text": "Azure Virtual Machine Scale Sets" },
-        { "key": "D", "text": "Region pairs" }
+        {
+          "key": "A",
+          "text": "Availability sets"
+        },
+        {
+          "key": "B",
+          "text": "Availability zones"
+        },
+        {
+          "key": "C",
+          "text": "Azure Virtual Machine Scale Sets"
+        },
+        {
+          "key": "D",
+          "text": "Region pairs"
+        }
       ],
       "correctOption": "D",
-      "answerMarkdown": "**Region pairs** pair Azure regions inside the same geography (typically 300+ miles apart) for regional resilience and sequenced platform updates."
+      "answerMarkdown": "**Region pairs** pair Azure regions inside the same geography (typically 300+ miles apart) for regional resilience and sequenced platform updates.",
+      "domainId": "D2"
     },
     {
       "id": "ez-31",
@@ -526,13 +927,26 @@
       "questionType": "single",
       "question": "Which resource can you use to manage access, policies, and compliance across **multiple subscriptions**?",
       "options": [
-        { "key": "A", "text": "Administrative units" },
-        { "key": "B", "text": "Management groups" },
-        { "key": "C", "text": "Resource groups" },
-        { "key": "D", "text": "Availability sets" }
+        {
+          "key": "A",
+          "text": "Administrative units"
+        },
+        {
+          "key": "B",
+          "text": "Management groups"
+        },
+        {
+          "key": "C",
+          "text": "Resource groups"
+        },
+        {
+          "key": "D",
+          "text": "Availability sets"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "**Management groups** sit above subscriptions so RBAC and Azure Policies assigned once inherit to all child subscriptions."
+      "answerMarkdown": "**Management groups** sit above subscriptions so RBAC and Azure Policies assigned once inherit to all child subscriptions.",
+      "domainId": "D2"
     },
     {
       "id": "ez-32",
@@ -541,13 +955,26 @@
       "questionType": "single",
       "question": "What is the unified deployment and management service for Azure that receives, authenticates, and authorizes all resource requests?",
       "options": [
-        { "key": "A", "text": "Microsoft Entra Connect" },
-        { "key": "B", "text": "Azure API Management" },
-        { "key": "C", "text": "Azure Monitor" },
-        { "key": "D", "text": "Azure Resource Manager (ARM)" }
+        {
+          "key": "A",
+          "text": "Microsoft Entra Connect"
+        },
+        {
+          "key": "B",
+          "text": "Azure API Management"
+        },
+        {
+          "key": "C",
+          "text": "Azure Monitor"
+        },
+        {
+          "key": "D",
+          "text": "Azure Resource Manager (ARM)"
+        }
       ],
       "correctOption": "D",
-      "answerMarkdown": "**Azure Resource Manager (ARM)** is Azure's control-plane deployment and management layer."
+      "answerMarkdown": "**Azure Resource Manager (ARM)** is Azure's control-plane deployment and management layer.",
+      "domainId": "D2"
     },
     {
       "id": "ez-33",
@@ -556,13 +983,26 @@
       "questionType": "single",
       "question": "Which Azure compute service lets you deploy, load-balance, and autoscale a set of **identical** virtual machines?",
       "options": [
-        { "key": "A", "text": "Availability sets" },
-        { "key": "B", "text": "Availability zones" },
-        { "key": "C", "text": "Azure Container Instances" },
-        { "key": "D", "text": "Azure Virtual Machine Scale Sets" }
+        {
+          "key": "A",
+          "text": "Availability sets"
+        },
+        {
+          "key": "B",
+          "text": "Availability zones"
+        },
+        {
+          "key": "C",
+          "text": "Azure Container Instances"
+        },
+        {
+          "key": "D",
+          "text": "Azure Virtual Machine Scale Sets"
+        }
       ],
       "correctOption": "D",
-      "answerMarkdown": "**Azure Virtual Machine Scale Sets (VMSS)** deploy and automatically scale identical load-balanced VMs."
+      "answerMarkdown": "**Azure Virtual Machine Scale Sets (VMSS)** deploy and automatically scale identical load-balanced VMs.",
+      "domainId": "D2"
     },
     {
       "id": "ez-34",
@@ -571,13 +1011,26 @@
       "questionType": "single",
       "question": "What should you use to execute event-driven **code** in a serverless environment without managing VMs or containers?",
       "options": [
-        { "key": "A", "text": "Azure Container Instances" },
-        { "key": "B", "text": "Azure Functions" },
-        { "key": "C", "text": "Azure Virtual Machines" },
-        { "key": "D", "text": "Azure Virtual Desktop" }
+        {
+          "key": "A",
+          "text": "Azure Container Instances"
+        },
+        {
+          "key": "B",
+          "text": "Azure Functions"
+        },
+        {
+          "key": "C",
+          "text": "Azure Virtual Machines"
+        },
+        {
+          "key": "D",
+          "text": "Azure Virtual Desktop"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "**Azure Functions** executes event-driven serverless **code** and bills only while code runs."
+      "answerMarkdown": "**Azure Functions** executes event-driven serverless **code** and bills only while code runs.",
+      "domainId": "D2"
     },
     {
       "id": "ez-35",
@@ -586,13 +1039,26 @@
       "questionType": "single",
       "question": "Which scenario is a primary use case for an **Azure VPN Gateway**?",
       "options": [
-        { "key": "A", "text": "Communicating only between two subnets in the same VNet" },
-        { "key": "B", "text": "Connecting an on-premises datacenter to an Azure virtual network over an encrypted internet tunnel" },
-        { "key": "C", "text": "Creating Azure DNS alias records" },
-        { "key": "D", "text": "Partitioning a virtual network's address space into subnets" }
+        {
+          "key": "A",
+          "text": "Communicating only between two subnets in the same VNet"
+        },
+        {
+          "key": "B",
+          "text": "Connecting an on-premises datacenter to an Azure virtual network over an encrypted internet tunnel"
+        },
+        {
+          "key": "C",
+          "text": "Creating Azure DNS alias records"
+        },
+        {
+          "key": "D",
+          "text": "Partitioning a virtual network's address space into subnets"
+        }
       ],
       "correctOption": "B",
-      "answerMarkdown": "**VPN Gateway** builds encrypted Site-to-Site / Point-to-Site tunnels between on-premises networks and Azure VNets."
+      "answerMarkdown": "**VPN Gateway** builds encrypted Site-to-Site / Point-to-Site tunnels between on-premises networks and Azure VNets.",
+      "domainId": "D2"
     },
     {
       "id": "ez-36",
@@ -602,13 +1068,29 @@
       "selectCount": 2,
       "question": "Which **two** services can you use to establish network connectivity between an on-premises network and Azure resources? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Azure Bastion" },
-        { "key": "B", "text": "Azure Firewall" },
-        { "key": "C", "text": "Azure VPN Gateway" },
-        { "key": "D", "text": "Azure ExpressRoute" }
+        {
+          "key": "A",
+          "text": "Azure Bastion"
+        },
+        {
+          "key": "B",
+          "text": "Azure Firewall"
+        },
+        {
+          "key": "C",
+          "text": "Azure VPN Gateway"
+        },
+        {
+          "key": "D",
+          "text": "Azure ExpressRoute"
+        }
       ],
-      "correctOptions": ["C", "D"],
-      "answerMarkdown": "**Azure VPN Gateway** (encrypted internet) and **Azure ExpressRoute** (dedicated private connection) connect on-premises networks to Azure."
+      "correctOptions": [
+        "C",
+        "D"
+      ],
+      "answerMarkdown": "**Azure VPN Gateway** (encrypted internet) and **Azure ExpressRoute** (dedicated private connection) connect on-premises networks to Azure.",
+      "domainId": "D2"
     },
     {
       "id": "ez-37",
@@ -617,13 +1099,26 @@
       "questionType": "single",
       "question": "What can you use to provide Mac and Android users with secure access to a hosted **Windows** desktop environment running Windows apps?",
       "options": [
-        { "key": "A", "text": "Azure Container Instances" },
-        { "key": "B", "text": "Azure Functions" },
-        { "key": "C", "text": "Azure Logic Apps" },
-        { "key": "D", "text": "Azure Virtual Desktop" }
+        {
+          "key": "A",
+          "text": "Azure Container Instances"
+        },
+        {
+          "key": "B",
+          "text": "Azure Functions"
+        },
+        {
+          "key": "C",
+          "text": "Azure Logic Apps"
+        },
+        {
+          "key": "D",
+          "text": "Azure Virtual Desktop"
+        }
       ],
       "correctOption": "D",
-      "answerMarkdown": "**Azure Virtual Desktop (AVD)** streams managed cloud Windows desktops and applications to Windows, Mac, iOS, and Android users."
+      "answerMarkdown": "**Azure Virtual Desktop (AVD)** streams managed cloud Windows desktops and applications to Windows, Mac, iOS, and Android users.",
+      "domainId": "D2"
     },
     {
       "id": "ez-38",
@@ -632,13 +1127,26 @@
       "questionType": "single",
       "question": "Which Azure Storage service should you use to store thousands of unstructured files containing **text and images**?",
       "options": [
-        { "key": "A", "text": "Azure Blob Storage" },
-        { "key": "B", "text": "Azure Disk Storage" },
-        { "key": "C", "text": "Azure Queue Storage" },
-        { "key": "D", "text": "Azure Table Storage" }
+        {
+          "key": "A",
+          "text": "Azure Blob Storage"
+        },
+        {
+          "key": "B",
+          "text": "Azure Disk Storage"
+        },
+        {
+          "key": "C",
+          "text": "Azure Queue Storage"
+        },
+        {
+          "key": "D",
+          "text": "Azure Table Storage"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Azure Blob Storage** is built for massive unstructured object data such as text, images, media, and logs."
+      "answerMarkdown": "**Azure Blob Storage** is built for massive unstructured object data such as text, images, media, and logs.",
+      "domainId": "D2"
     },
     {
       "id": "ez-39",
@@ -647,13 +1155,26 @@
       "questionType": "single",
       "question": "Which Azure Blob storage tier stores data **offline**, offers the **lowest storage cost**, and has the **highest access/rehydration latency and read cost**?",
       "options": [
-        { "key": "A", "text": "Archive" },
-        { "key": "B", "text": "Cool" },
-        { "key": "C", "text": "Hot" },
-        { "key": "D", "text": "Cold" }
+        {
+          "key": "A",
+          "text": "Archive"
+        },
+        {
+          "key": "B",
+          "text": "Cool"
+        },
+        {
+          "key": "C",
+          "text": "Hot"
+        },
+        {
+          "key": "D",
+          "text": "Cold"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Archive tier** (min 180 days) stores blobs offline with the lowest storage cost and requires rehydration before reading."
+      "answerMarkdown": "**Archive tier** (min 180 days) stores blobs offline with the lowest storage cost and requires rehydration before reading.",
+      "domainId": "D2"
     },
     {
       "id": "ez-40",
@@ -662,13 +1183,26 @@
       "questionType": "single",
       "question": "What enables a user to sign in **one time** and use that credential to access multiple applications and resources?",
       "options": [
-        { "key": "A", "text": "Conditional Access" },
-        { "key": "B", "text": "Device management" },
-        { "key": "C", "text": "Multifactor authentication (MFA)" },
-        { "key": "D", "text": "Single sign-on (SSO)" }
+        {
+          "key": "A",
+          "text": "Conditional Access"
+        },
+        {
+          "key": "B",
+          "text": "Device management"
+        },
+        {
+          "key": "C",
+          "text": "Multifactor authentication (MFA)"
+        },
+        {
+          "key": "D",
+          "text": "Single sign-on (SSO)"
+        }
       ],
       "correctOption": "D",
-      "answerMarkdown": "**Single sign-on (SSO)** lets one login grant seamless access across multiple trusted applications."
+      "answerMarkdown": "**Single sign-on (SSO)** lets one login grant seamless access across multiple trusted applications.",
+      "domainId": "D2"
     },
     {
       "id": "ez-41",
@@ -678,13 +1212,26 @@
       "questionType": "single",
       "question": "What can you use to ensure that a user can **only access applications from compliant devices** or approved client apps?",
       "options": [
-        { "key": "A", "text": "Microsoft Entra Conditional Access" },
-        { "key": "B", "text": "Azure Key Vault" },
-        { "key": "C", "text": "Azure Bastion" },
-        { "key": "D", "text": "Resource locks" }
+        {
+          "key": "A",
+          "text": "Microsoft Entra Conditional Access"
+        },
+        {
+          "key": "B",
+          "text": "Azure Key Vault"
+        },
+        {
+          "key": "C",
+          "text": "Azure Bastion"
+        },
+        {
+          "key": "D",
+          "text": "Resource locks"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Conditional Access** evaluates device compliance, user risk, and client app signals before allowing or blocking access."
+      "answerMarkdown": "**Conditional Access** evaluates device compliance, user risk, and client app signals before allowing or blocking access.",
+      "domainId": "D2"
     },
     {
       "id": "ez-41b",
@@ -695,13 +1242,29 @@
       "selectCount": 2,
       "question": "Which **two** enforcement actions can **Microsoft Entra Conditional Access** apply based on sign-in signals? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Require multifactor authentication (MFA)" },
-        { "key": "B", "text": "Require access only from compliant/managed devices" },
-        { "key": "C", "text": "Automatically resize Azure SQL compute tiers" },
-        { "key": "D", "text": "Encrypt blobs with LRS replication" }
+        {
+          "key": "A",
+          "text": "Require multifactor authentication (MFA)"
+        },
+        {
+          "key": "B",
+          "text": "Require access only from compliant/managed devices"
+        },
+        {
+          "key": "C",
+          "text": "Automatically resize Azure SQL compute tiers"
+        },
+        {
+          "key": "D",
+          "text": "Encrypt blobs with LRS replication"
+        }
       ],
-      "correctOptions": ["A", "B"],
-      "answerMarkdown": "**Conditional Access** checks location/risk/device signals and enforces rules such as **Require MFA**, **Require compliant device**, or **Block access**."
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "**Conditional Access** checks location/risk/device signals and enforces rules such as **Require MFA**, **Require compliant device**, or **Block access**.",
+      "domainId": "D2"
     },
     {
       "id": "ez-42",
@@ -710,13 +1273,26 @@
       "questionType": "single",
       "question": "Which security strategy uses a series of defensive layers to slow down an attacker attempting unauthorized access to data?",
       "options": [
-        { "key": "A", "text": "Defense in depth" },
-        { "key": "B", "text": "Distributed denial-of-service (DDoS)" },
-        { "key": "C", "text": "Cost optimization" },
-        { "key": "D", "text": "Single sign-on" }
+        {
+          "key": "A",
+          "text": "Defense in depth"
+        },
+        {
+          "key": "B",
+          "text": "Distributed denial-of-service (DDoS)"
+        },
+        {
+          "key": "C",
+          "text": "Cost optimization"
+        },
+        {
+          "key": "D",
+          "text": "Single sign-on"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Defense in depth** wraps 7 layers (Physical -> Identity -> Perimeter -> Network -> Compute -> App -> Data) so no single breach compromises everything."
+      "answerMarkdown": "**Defense in depth** wraps 7 layers (Physical -> Identity -> Perimeter -> Network -> Compute -> App -> Data) so no single breach compromises everything.",
+      "domainId": "D2"
     },
     {
       "id": "ez-43",
@@ -726,13 +1302,29 @@
       "selectCount": 2,
       "question": "Which **two** core services are provided by **Microsoft Entra ID**? *(Select two.)*",
       "options": [
-        { "key": "A", "text": "Authentication" },
-        { "key": "B", "text": "Virtual network routing tables" },
-        { "key": "C", "text": "DNS domain purchase" },
-        { "key": "D", "text": "Single sign-on (SSO)" }
+        {
+          "key": "A",
+          "text": "Authentication"
+        },
+        {
+          "key": "B",
+          "text": "Virtual network routing tables"
+        },
+        {
+          "key": "C",
+          "text": "DNS domain purchase"
+        },
+        {
+          "key": "D",
+          "text": "Single sign-on (SSO)"
+        }
       ],
-      "correctOptions": ["A", "D"],
-      "answerMarkdown": "**Microsoft Entra ID** provides cloud **Authentication**, **Single sign-on (SSO)**, App Management, and Device Management."
+      "correctOptions": [
+        "A",
+        "D"
+      ],
+      "answerMarkdown": "**Microsoft Entra ID** provides cloud **Authentication**, **Single sign-on (SSO)**, App Management, and Device Management.",
+      "domainId": "D2"
     },
     {
       "id": "ez-44",
@@ -741,13 +1333,26 @@
       "questionType": "single",
       "question": "What must you use to synchronize identities and create **hybrid identities** between on-premises Active Directory and Microsoft Entra ID?",
       "options": [
-        { "key": "A", "text": "Microsoft Entra Connect Sync" },
-        { "key": "B", "text": "Azure Key Vault" },
-        { "key": "C", "text": "Azure Resource Manager (ARM)" },
-        { "key": "D", "text": "Azure Bastion" }
+        {
+          "key": "A",
+          "text": "Microsoft Entra Connect Sync"
+        },
+        {
+          "key": "B",
+          "text": "Azure Key Vault"
+        },
+        {
+          "key": "C",
+          "text": "Azure Resource Manager (ARM)"
+        },
+        {
+          "key": "D",
+          "text": "Azure Bastion"
+        }
       ],
       "correctOption": "A",
-      "answerMarkdown": "**Microsoft Entra Connect Sync** synchronizes user/group identities between on-premises AD DS and Microsoft Entra ID."
+      "answerMarkdown": "**Microsoft Entra Connect Sync** synchronizes user/group identities between on-premises AD DS and Microsoft Entra ID.",
+      "domainId": "D2"
     },
     {
       "id": "ez-45",
@@ -771,7 +1376,1181 @@
           }
         ]
       },
-      "answerMarkdown": "**Microsoft Entra Domain Services** deploys managed domain controllers providing domain join, GPO, LDAP, and Kerberos/NTLM."
+      "answerMarkdown": "**Microsoft Entra Domain Services** deploys managed domain controllers providing domain join, GPO, LDAP, and Kerberos/NTLM.",
+      "domainId": "D2"
+    },
+    {
+      "id": "ez-46",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Models",
+      "questionType": "single",
+      "question": "An organization wants total hardware isolation in a dedicated datacenter solely for its own employees while retaining full infrastructure control. Which cloud model fits?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Private cloud"
+        },
+        {
+          "key": "B",
+          "text": "Public cloud"
+        },
+        {
+          "key": "C",
+          "text": "Multicloud"
+        },
+        {
+          "key": "D",
+          "text": "SaaS-only public endpoint"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Private cloud** provides dedicated infrastructure for a single organization either on-premises or hosted exclusively off-site."
+    },
+    {
+      "id": "ez-47",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Models",
+      "questionType": "single",
+      "question": "Your company uses AWS for data lakes and Microsoft Azure for AKS web apps simultaneously. Which cloud model is this?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Multicloud"
+        },
+        {
+          "key": "B",
+          "text": "Private cloud"
+        },
+        {
+          "key": "C",
+          "text": "Serverless single-tenant"
+        },
+        {
+          "key": "D",
+          "text": "Community cloud only"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Using services from **two or more public cloud providers** simultaneously is a **multicloud** deployment."
+    },
+    {
+      "id": "ez-48",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Models",
+      "questionType": "single",
+      "question": "A company already runs VMware vSphere on-premises and wants to migrate those exact VMware workloads directly into Azure without rewriting apps. Which Azure solution applies?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure VMware Solution (AVS)"
+        },
+        {
+          "key": "B",
+          "text": "Azure Functions"
+        },
+        {
+          "key": "C",
+          "text": "Azure Service Health"
+        },
+        {
+          "key": "D",
+          "text": "Microsoft Purview"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Azure VMware Solution** lets teams migrate and run existing VMware environments natively inside Azure."
+    },
+    {
+      "id": "ez-49",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Benefits",
+      "questionType": "single",
+      "question": "Increasing the CPU and RAM size of a single existing Azure virtual machine from `2 vCPU` to `8 vCPU` is an example of:",
+      "options": [
+        {
+          "key": "A",
+          "text": "Vertical scaling (scale up)"
+        },
+        {
+          "key": "B",
+          "text": "Horizontal scaling (scale out)"
+        },
+        {
+          "key": "C",
+          "text": "Region pairing"
+        },
+        {
+          "key": "D",
+          "text": "Geo-replication"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Making **one machine larger/smaller** is **vertical scaling**; adding/removing instances is **horizontal scaling**."
+    },
+    {
+      "id": "ez-50",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Benefits",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Which **two** types of **predictability** are key benefits of cloud computing? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Performance predictability (via autoscaling and load balancing)"
+        },
+        {
+          "key": "B",
+          "text": "Cost predictability (via analytics and Pricing Calculator)"
+        },
+        {
+          "key": "C",
+          "text": "Hardware depreciation predictability"
+        },
+        {
+          "key": "D",
+          "text": "Manual OS patching predictability"
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "Cloud delivers **performance predictability** (autoscaling/load balancing) and **cost predictability** (real-time spend tracking and Pricing Calculator)."
+    },
+    {
+      "id": "ez-51",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Benefits",
+      "questionType": "dropdown",
+      "question": "Classify the two types of Azure manageability below.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Automatically scaling VMs, deploying from templates, and receiving health alerts is: [Target_A]\n2. Managing Azure resources using Azure Portal, CLI, PowerShell, or REST APIs is: [Target_B]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Automated Operations",
+            "options": [
+              "Management of the cloud",
+              "Management in the cloud"
+            ],
+            "correct": "Management of the cloud"
+          },
+          {
+            "id": "Target_B",
+            "label": "Access Interfaces",
+            "options": [
+              "Management of the cloud",
+              "Management in the cloud"
+            ],
+            "correct": "Management in the cloud"
+          }
+        ]
+      },
+      "answerMarkdown": "**Management OF the cloud** refers to automated lifecycle tools (autoscale, templates, alerts); **Management IN the cloud** refers to interfaces (Portal, CLI, PowerShell, APIs)."
+    },
+    {
+      "id": "ez-52",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Benefits",
+      "questionType": "single",
+      "question": "Which operational practice most directly supports cloud **sustainability**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Automatically shutting down Dev/Test VMs at night and scaling down when demand drops"
+        },
+        {
+          "key": "B",
+          "text": "Running all non-production environments at maximum peak capacity 24/7"
+        },
+        {
+          "key": "C",
+          "text": "Purchasing spare on-prem hardware for 5-year cycles"
+        },
+        {
+          "key": "D",
+          "text": "Disabling autoscaling rules across all subscriptions"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Right-sizing, deallocating idle Dev/Test VMs, and scaling down automatically eliminate wasted energy and compute."
+    },
+    {
+      "id": "ez-53",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Shared Responsibility",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Which **three** security responsibilities ALWAYS stay with the **customer** across On-Premises, IaaS, PaaS, and SaaS? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Information and data stored in the cloud"
+        },
+        {
+          "key": "B",
+          "text": "Devices allowed to connect (laptops, phones)"
+        },
+        {
+          "key": "C",
+          "text": "Accounts and identities of users/services"
+        },
+        {
+          "key": "D",
+          "text": "Physical datacenter security guards and cooling"
+        },
+        {
+          "key": "E",
+          "text": "Physical host server hardware replacement"
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "In every cloud model, **Data (`A`), Devices (`B`), and Accounts/Identities (`C`)** ALWAYS remain the customer responsibility."
+    },
+    {
+      "id": "ez-54",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Benefits",
+      "questionType": "single",
+      "question": "What is the cloud characteristic focused on recovering from regional or hardware failures so a system continues functioning?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Reliability"
+        },
+        {
+          "key": "B",
+          "text": "CapEx depreciation"
+        },
+        {
+          "key": "C",
+          "text": "Vertical scaling"
+        },
+        {
+          "key": "D",
+          "text": "Vendor billing"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Reliability** is the ability of a system to recover from failures and continue operating (supported by Azure global regions and redundancy)."
+    },
+    {
+      "id": "ez-55",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Service Types",
+      "questionType": "single",
+      "question": "You want to build custom web apps in Node.js without installing OS patches or configuring web servers. Which cloud service model fits best?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Platform as a Service (PaaS)"
+        },
+        {
+          "key": "B",
+          "text": "Infrastructure as a Service (IaaS)"
+        },
+        {
+          "key": "C",
+          "text": "Private datacenter colocation"
+        },
+        {
+          "key": "D",
+          "text": "Software as a Service (SaaS)"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**PaaS** (such as Azure App Service) manages OS, middleware, and runtime patching while letting developers deploy app code rapidly."
+    },
+    {
+      "id": "ez-56",
+      "domainId": "D1",
+      "difficultyLevel": "easy",
+      "section": "Cloud Economics",
+      "questionType": "single",
+      "question": "Which statement accurately describes a **consumption-based** pricing model?",
+      "options": [
+        {
+          "key": "A",
+          "text": "You pay only for the IT resources you actually use, with no upfront hardware purchase."
+        },
+        {
+          "key": "B",
+          "text": "You pay a flat upfront 5-year fee before using any servers."
+        },
+        {
+          "key": "C",
+          "text": "You pay the exact same monthly bill even after deleting all VMs."
+        },
+        {
+          "key": "D",
+          "text": "You cannot scale down once capacity is provisioned."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "The **consumption-based model** (pay-as-you-go) charges based on real usage without upfront CapEx hardware costs."
+    },
+    {
+      "id": "ez-57",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Core Architecture",
+      "questionType": "dropdown",
+      "question": "Order and identify key Azure Free account differences.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Requires credit card for identity check + 30-day credit + 12 months popular free + 65+ always free: [Target_A]\n2. Gives $100 credit over 12 months + free developer tools with NO credit card required: [Target_B]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Standard Trial",
+            "options": [
+              "Azure Free Account",
+              "Azure Free Student Account"
+            ],
+            "correct": "Azure Free Account"
+          },
+          {
+            "id": "Target_B",
+            "label": "Student Offer",
+            "options": [
+              "Azure Free Account",
+              "Azure Free Student Account"
+            ],
+            "correct": "Azure Free Student Account"
+          }
+        ]
+      },
+      "answerMarkdown": "The **Azure Free Account** requires phone + credit card verification; the **Azure Free Student Account** gives `$100` credit with **no credit card**."
+    },
+    {
+      "id": "ez-58",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Core Architecture",
+      "questionType": "single",
+      "question": "In an Availability Zone-enabled Azure region, what is the **minimum** number of physically separate Availability Zones?",
+      "options": [
+        {
+          "key": "A",
+          "text": "3 Availability Zones"
+        },
+        {
+          "key": "B",
+          "text": "2 Availability Zones"
+        },
+        {
+          "key": "C",
+          "text": "1 Availability Zone"
+        },
+        {
+          "key": "D",
+          "text": "6 Availability Zones"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "To ensure quorum and resiliency, Availability Zone-enabled regions always have a **minimum of 3 physically separate Availability Zones**."
+    },
+    {
+      "id": "ez-59",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Core Architecture",
+      "questionType": "multi",
+      "selectCount": 2,
+      "question": "Which **two** are true about Azure **Resource Groups**? *(Select two.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "A resource group CANNOT be nested inside another resource group or renamed after creation."
+        },
+        {
+          "key": "B",
+          "text": "Deleting a resource group deletes all resources inside it."
+        },
+        {
+          "key": "C",
+          "text": "A single Azure VM can simultaneously belong to three different resource groups."
+        },
+        {
+          "key": "D",
+          "text": "Tags placed on a resource group automatically inherit to all child VMs."
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B"
+      ],
+      "answerMarkdown": "Resource groups **cannot be nested or renamed** (`A`), deleting one deletes all contained resources (`B`), each resource sits in **only 1 RG**, and tags do **not** inherit."
+    },
+    {
+      "id": "ez-60",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Core Architecture",
+      "questionType": "reorder",
+      "question": "Order the **4 Azure management hierarchy levels** from **broadest (top)** down to **narrowest (bottom)**.",
+      "reorderConfig": {
+        "slotCount": 4,
+        "actions": [
+          {
+            "id": "mg",
+            "text": "Management Groups"
+          },
+          {
+            "id": "sub",
+            "text": "Subscriptions"
+          },
+          {
+            "id": "rg",
+            "text": "Resource Groups"
+          },
+          {
+            "id": "res",
+            "text": "Individual Resources"
+          },
+          {
+            "id": "d1",
+            "text": "Availability Sets"
+          }
+        ],
+        "correctOrder": [
+          "mg",
+          "sub",
+          "rg",
+          "res"
+        ]
+      },
+      "answerMarkdown": "Azure hierarchy runs top-down: **Management Groups -> Subscriptions -> Resource Groups -> Resources**."
+    },
+    {
+      "id": "ez-61",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Compute",
+      "questionType": "single",
+      "question": "Which VM Availability Set component ensures Azure does NOT reboot every VM at the same time during **planned host maintenance**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Update domains"
+        },
+        {
+          "key": "B",
+          "text": "Fault domains"
+        },
+        {
+          "key": "C",
+          "text": "Resource locks"
+        },
+        {
+          "key": "D",
+          "text": "Billing zones"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Update domains** stagger planned maintenance reboots across VMs; **Fault domains** protect against unplanned rack/power/network failures."
+    },
+    {
+      "id": "ez-62",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Compute",
+      "questionType": "dropdown",
+      "question": "Match each Azure container offering to its exact capability.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Fastest way to run a single container without orchestrating servers or scaling infrastructure: [Target_A]\n2. Full Kubernetes orchestration for large fleets of microservices: [Target_B]\n3. Serverless PaaS containers with built-in scaling & load balancing: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Simple Single Container",
+            "options": [
+              "Azure Container Instances (ACI)",
+              "Azure Kubernetes Service (AKS)",
+              "Azure Container Apps"
+            ],
+            "correct": "Azure Container Instances (ACI)"
+          },
+          {
+            "id": "Target_B",
+            "label": "Full Orchestrator",
+            "options": [
+              "Azure Container Instances (ACI)",
+              "Azure Kubernetes Service (AKS)",
+              "Azure Container Apps"
+            ],
+            "correct": "Azure Kubernetes Service (AKS)"
+          },
+          {
+            "id": "Target_C",
+            "label": "Managed Scaling Containers",
+            "options": [
+              "Azure Container Instances (ACI)",
+              "Azure Kubernetes Service (AKS)",
+              "Azure Container Apps"
+            ],
+            "correct": "Azure Container Apps"
+          }
+        ]
+      },
+      "answerMarkdown": "**ACI** = simplest container PaaS; **Azure Container Apps** = built-in scaling/load balancing; **AKS** = full Kubernetes fleet orchestration."
+    },
+    {
+      "id": "ez-63",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Compute",
+      "questionType": "dropdown",
+      "question": "Choose the right Azure AI / ML / IoT service for each scenario.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Prebuilt speech, vision & language APIs without training a custom model: [Target_A]\n2. Build, train, and manage your own custom ML models: [Target_B]\n3. Managed bi-directional hub for millions of IoT devices sending telemetry: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Prebuilt AI",
+            "options": [
+              "Azure AI Services",
+              "Azure Machine Learning",
+              "Azure IoT Hub"
+            ],
+            "correct": "Azure AI Services"
+          },
+          {
+            "id": "Target_B",
+            "label": "Custom Training",
+            "options": [
+              "Azure AI Services",
+              "Azure Machine Learning",
+              "Azure IoT Hub"
+            ],
+            "correct": "Azure Machine Learning"
+          },
+          {
+            "id": "Target_C",
+            "label": "Device Hub",
+            "options": [
+              "Azure AI Services",
+              "Azure Machine Learning",
+              "Azure IoT Hub"
+            ],
+            "correct": "Azure IoT Hub"
+          }
+        ]
+      },
+      "answerMarkdown": "**Azure AI Services** = ready APIs; **Azure ML** = custom model lifecycle; **Azure IoT Hub** = bi-directional device telemetry."
+    },
+    {
+      "id": "ez-64",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Compute",
+      "questionType": "single",
+      "question": "Which Azure database service provides globally distributed, single-digit millisecond **NoSQL** storage for JSON, MongoDB, or Cassandra workloads?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure Cosmos DB"
+        },
+        {
+          "key": "B",
+          "text": "Azure Files"
+        },
+        {
+          "key": "C",
+          "text": "Azure Queue Storage"
+        },
+        {
+          "key": "D",
+          "text": "Azure Data Box"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Azure Cosmos DB** is Microsofts globally distributed, multi-model NoSQL database service."
+    },
+    {
+      "id": "ez-65",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Networking",
+      "questionType": "single",
+      "question": "Which **Azure DNS** record automatically updates itself whenever the underlying Azure Public IP or Traffic Manager resource changes IP?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Alias record set"
+        },
+        {
+          "key": "B",
+          "text": "Static TXT record"
+        },
+        {
+          "key": "C",
+          "text": "Policy lock record"
+        },
+        {
+          "key": "D",
+          "text": "Local hosts entry"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Alias records** bind DNS names directly to Azure resources and track IP updates automatically. *(Note: you cannot buy domain names through Azure DNS itself.)*"
+    },
+    {
+      "id": "ez-66",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Networking",
+      "questionType": "single",
+      "question": "Which **ExpressRoute** feature connects two distant on-premises offices (e.g., Europe and Asia) across Microsofts private backbone without touching the public internet?",
+      "options": [
+        {
+          "key": "A",
+          "text": "ExpressRoute Global Reach"
+        },
+        {
+          "key": "B",
+          "text": "Point-to-Site VPN"
+        },
+        {
+          "key": "C",
+          "text": "Network Security Group"
+        },
+        {
+          "key": "D",
+          "text": "Azure Bastion Basic"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**ExpressRoute Global Reach** exchanges traffic across multiple ExpressRoute circuits privately via Microsofts backbone."
+    },
+    {
+      "id": "ez-67",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Storage",
+      "questionType": "single",
+      "question": "Which Azure Storage redundancy option replicates data across **3 Availability Zones** in the primary region AND asynchronously copies it to a **paired secondary region** (16 nines)?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Geo-zone-redundant storage (GZRS)"
+        },
+        {
+          "key": "B",
+          "text": "Locally redundant storage (LRS)"
+        },
+        {
+          "key": "C",
+          "text": "Zone-redundant storage (ZRS)"
+        },
+        {
+          "key": "D",
+          "text": "Cool Blob Tier"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**GZRS** combines primary-region **ZRS** (3 Availability Zones) + secondary-region **LRS** replication for maximum durability (`16 nines`)."
+    },
+    {
+      "id": "ez-68",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Storage",
+      "questionType": "dropdown",
+      "question": "Pick the right Azure file migration / transfer tool for each use case.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Physical 80 TB rugged device shipped when network bandwidth is too slow: [Target_A]\n2. Command-line tool for scripted one-direction blob uploads/syncs: [Target_B]\n3. Keeps on-prem Windows file servers bi-directionally synced with Azure Files + cloud tiering: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Offline Hardware Migration",
+            "options": [
+              "Azure Data Box",
+              "AzCopy",
+              "Azure File Sync"
+            ],
+            "correct": "Azure Data Box"
+          },
+          {
+            "id": "Target_B",
+            "label": "CLI One-Way Transfer",
+            "options": [
+              "Azure Data Box",
+              "AzCopy",
+              "Azure File Sync"
+            ],
+            "correct": "AzCopy"
+          },
+          {
+            "id": "Target_C",
+            "label": "Hybrid Windows Cache",
+            "options": [
+              "Azure Data Box",
+              "AzCopy",
+              "Azure File Sync"
+            ],
+            "correct": "Azure File Sync"
+          }
+        ]
+      },
+      "answerMarkdown": "**Azure Data Box** = offline 80 TB shipping appliance; **AzCopy** = fast CLI 1-way sync; **Azure File Sync** = bi-directional Windows Server hybrid cache."
+    },
+    {
+      "id": "ez-69",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Identity & Access",
+      "questionType": "dropdown",
+      "question": "Distinguish **Authentication** from **Authorization**.",
+      "dropdownConfig": {
+        "promptTemplate": "Verifying a users identity (who you are) during login is called [Target_A], whereas checking which Azure resources you are allowed to read or modify via RBAC is [Target_B].",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Who You Are",
+            "options": [
+              "Authentication",
+              "Authorization",
+              "Encryption"
+            ],
+            "correct": "Authentication"
+          },
+          {
+            "id": "Target_B",
+            "label": "What You Can Do",
+            "options": [
+              "Authentication",
+              "Authorization",
+              "Encryption"
+            ],
+            "correct": "Authorization"
+          }
+        ]
+      },
+      "answerMarkdown": "**Authentication (`AuthN`)** verifies identity; **Authorization (`AuthZ`)** enforces permissions after login."
+    },
+    {
+      "id": "ez-70",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Identity & Access",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "Which **three** options are supported **passwordless authentication** methods in Microsoft Entra ID? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Windows Hello for Business"
+        },
+        {
+          "key": "B",
+          "text": "Microsoft Authenticator app (number matching + biometric/PIN)"
+        },
+        {
+          "key": "C",
+          "text": "FIDO2 hardware security keys"
+        },
+        {
+          "key": "D",
+          "text": "Security question about your first pet"
+        },
+        {
+          "key": "E",
+          "text": "Plaintext SSH key without device trust"
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "Microsoft Entra ID supports three passwordless options: **Windows Hello for Business**, **Microsoft Authenticator app**, and **FIDO2 security keys**."
+    },
+    {
+      "id": "ez-71",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Security",
+      "questionType": "multi",
+      "selectCount": 3,
+      "question": "What are the **three** guiding principles of the **Zero Trust** security model? *(Select three.)*",
+      "options": [
+        {
+          "key": "A",
+          "text": "Verify explicitly"
+        },
+        {
+          "key": "B",
+          "text": "Use least privilege access (JIT/JEA)"
+        },
+        {
+          "key": "C",
+          "text": "Assume breach"
+        },
+        {
+          "key": "D",
+          "text": "Trust all traffic automatically inside the office VPN"
+        }
+      ],
+      "correctOptions": [
+        "A",
+        "B",
+        "C"
+      ],
+      "answerMarkdown": "Zero Trust never trusts by network location—it relies on **Verify explicitly**, **Least privilege access**, and **Assume breach**."
+    },
+    {
+      "id": "ez-72",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Security",
+      "questionType": "single",
+      "question": "Which Azure service centrally stores application **secrets, encryption keys, and TLS certificates** with usage auditing?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure Key Vault"
+        },
+        {
+          "key": "B",
+          "text": "Azure Policy"
+        },
+        {
+          "key": "C",
+          "text": "Azure Monitor"
+        },
+        {
+          "key": "D",
+          "text": "Azure Storage Explorer"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Azure Key Vault** securely stores secrets, encryption keys, and certificates with RBAC access control and rotation."
+    },
+    {
+      "id": "ez-73",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Security",
+      "questionType": "single",
+      "question": "Which Azure service continuously **assesses security posture (Secure Score)**, hardens against MCSB benchmarks, and **defends** Azure + AWS + GCP + on-prem Arc servers from threats?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Microsoft Defender for Cloud"
+        },
+        {
+          "key": "B",
+          "text": "Azure Pricing Calculator"
+        },
+        {
+          "key": "C",
+          "text": "Azure Traffic Manager"
+        },
+        {
+          "key": "D",
+          "text": "Azure Cloud Shell"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Microsoft Defender for Cloud** provides CSPM assessment, hardening recommendations, and threat alerts across hybrid and multicloud estates."
+    },
+    {
+      "id": "ez-74",
+      "domainId": "D2",
+      "difficultyLevel": "easy",
+      "section": "Identity & Access",
+      "questionType": "single",
+      "question": "You invite external partner employees from another company to collaborate using **Teams Shared Channels** WITHOUT creating Guest user accounts in your directory. Which External ID capability is this?",
+      "options": [
+        {
+          "key": "A",
+          "text": "B2B direct connect"
+        },
+        {
+          "key": "B",
+          "text": "B2B collaboration"
+        },
+        {
+          "key": "C",
+          "text": "Microsoft Entra External ID for customers"
+        },
+        {
+          "key": "D",
+          "text": "Microsoft Entra Connect Sync"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**B2B direct connect** lets external users access Teams shared channels via mutual trust **without creating Guest accounts** in your tenant."
+    },
+    {
+      "id": "ez-75",
+      "domainId": "D3",
+      "difficultyLevel": "easy",
+      "section": "Cost Management",
+      "questionType": "dropdown",
+      "question": "Select the right Azure **Cost Alert** or **Optimization Plan** for each scenario.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Fires automatically at **90%** and **100%** of Enterprise Agreement Azure Prepayment balance: [Target_A]\n2. Deepest 1- or 3-year discount when committing to a fixed VM family in a specific region: [Target_B]\n3. Deepest discount (~90% off) for interruptible batch workloads that can restart anytime: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Prepayment Alert",
+            "options": [
+              "Credit alerts",
+              "Budget alerts",
+              "Department spending quota alerts"
+            ],
+            "correct": "Credit alerts"
+          },
+          {
+            "id": "Target_B",
+            "label": "Fixed Capacity Plan",
+            "options": [
+              "Azure Reservations",
+              "Azure Savings Plan for Compute",
+              "Spot VMs"
+            ],
+            "correct": "Azure Reservations"
+          },
+          {
+            "id": "Target_C",
+            "label": "Interruptible Plan",
+            "options": [
+              "Azure Reservations",
+              "Azure Savings Plan for Compute",
+              "Spot VMs"
+            ],
+            "correct": "Spot VMs"
+          }
+        ]
+      },
+      "answerMarkdown": "EA **Credit alerts** fire automatically at 90% and 100%; **Reservations** lock specific capacity; **Spot VMs** use reclaimable spare capacity at huge discounts."
+    },
+    {
+      "id": "ez-76",
+      "domainId": "D3",
+      "difficultyLevel": "easy",
+      "section": "Governance",
+      "questionType": "single",
+      "question": "What is a **group of related Azure Policy definitions** assigned together to track one broader compliance goal (like *Enable Monitoring in Security Center*)?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Azure Policy Initiative"
+        },
+        {
+          "key": "B",
+          "text": "Resource Lock"
+        },
+        {
+          "key": "C",
+          "text": "Availability Set"
+        },
+        {
+          "key": "D",
+          "text": "Billing Zone"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "An **Azure Policy Initiative** groups multiple related policy definitions together under a single compliance objective."
+    },
+    {
+      "id": "ez-77",
+      "domainId": "D3",
+      "difficultyLevel": "easy",
+      "section": "Governance",
+      "questionType": "single",
+      "question": "Which data governance service provides automated data discovery, sensitive data classification, and **end-to-end data lineage** across Azure, M365, on-prem SQL, and AWS S3?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Microsoft Purview"
+        },
+        {
+          "key": "B",
+          "text": "Azure Advisor"
+        },
+        {
+          "key": "C",
+          "text": "Azure Service Health"
+        },
+        {
+          "key": "D",
+          "text": "Azure Bastion"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Microsoft Purview** delivers unified data governance (discovery, classification, lineage) plus M365 risk and compliance."
+    },
+    {
+      "id": "ez-78",
+      "domainId": "D3",
+      "difficultyLevel": "easy",
+      "section": "Governance",
+      "questionType": "single",
+      "question": "Where do you sign in with your Entra work account (and accept an NDA) to download Microsofts independent **ISO/SOC compliance audit reports**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Microsoft Service Trust Portal"
+        },
+        {
+          "key": "B",
+          "text": "Azure Pricing Calculator"
+        },
+        {
+          "key": "C",
+          "text": "Azure Application Insights"
+        },
+        {
+          "key": "D",
+          "text": "Azure Cloud Shell"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Microsoft Service Trust Portal** (`servicetrust.microsoft.com`) provides compliance audit reports after Entra sign-in + NDA acceptance."
+    },
+    {
+      "id": "ez-79",
+      "domainId": "D3",
+      "difficultyLevel": "easy",
+      "section": "Management Tools",
+      "questionType": "single",
+      "question": "Which Infrastructure as Code (IaC) language for Azure uses **cleaner, more concise syntax** than JSON ARM templates and compiles cleanly for idempotent ARM deployments?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Bicep"
+        },
+        {
+          "key": "B",
+          "text": "YAML Service Health"
+        },
+        {
+          "key": "C",
+          "text": "KQL (Kusto Query Language)"
+        },
+        {
+          "key": "D",
+          "text": "Azure Tags"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Bicep** is a declarative IaC language that is simpler than JSON ARM templates and deploys idempotently through ARM."
+    },
+    {
+      "id": "ez-80",
+      "domainId": "D3",
+      "difficultyLevel": "easy",
+      "section": "Monitoring",
+      "questionType": "dropdown",
+      "question": "Match the three **Azure Service Health** views to their exact scope.",
+      "dropdownConfig": {
+        "promptTemplate": "1. Global view across ALL Azure regions/services worldwide: [Target_A]\n2. Personalized view of outages/maintenance affecting YOUR subscriptions & regions: [Target_B]\n3. Health of ONE specific VM or database showing whether Azure or you caused an issue: [Target_C]",
+        "slots": [
+          {
+            "id": "Target_A",
+            "label": "Global Scope",
+            "options": [
+              "Azure Status",
+              "Service Health",
+              "Resource Health"
+            ],
+            "correct": "Azure Status"
+          },
+          {
+            "id": "Target_B",
+            "label": "Subscription Scope",
+            "options": [
+              "Azure Status",
+              "Service Health",
+              "Resource Health"
+            ],
+            "correct": "Service Health"
+          },
+          {
+            "id": "Target_C",
+            "label": "Single VM Scope",
+            "options": [
+              "Azure Status",
+              "Service Health",
+              "Resource Health"
+            ],
+            "correct": "Resource Health"
+          }
+        ]
+      },
+      "answerMarkdown": "**Azure Status** (global) -> **Service Health** (your used services/regions) -> **Resource Health** (individual resource diagnosis)."
+    },
+    {
+      "id": "ez-81",
+      "domainId": "D3",
+      "difficultyLevel": "easy",
+      "section": "Monitoring",
+      "questionType": "single",
+      "question": "Which Azure Monitor feature watches live web apps for **slow page loads, exception rates, dependency timing, and runs synthetic availability tests**?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Application Insights"
+        },
+        {
+          "key": "B",
+          "text": "Azure Data Box"
+        },
+        {
+          "key": "C",
+          "text": "Resource Locks"
+        },
+        {
+          "key": "D",
+          "text": "Azure Reservations"
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "**Application Insights** (part of Azure Monitor) tracks live web app performance, dependency latency, and synthetic availability checks."
+    },
+    {
+      "id": "ez-82",
+      "domainId": "D3",
+      "difficultyLevel": "easy",
+      "section": "Governance",
+      "questionType": "single",
+      "question": "Which **two** types of Azure Resource Locks exist, and which one allows authorized admins to modify settings while blocking deletion?",
+      "options": [
+        {
+          "key": "A",
+          "text": "Types: `CanNotDelete` (Delete) and `ReadOnly`; **`CanNotDelete`** allows updates while blocking deletion."
+        },
+        {
+          "key": "B",
+          "text": "Types: `SoftDelete` and `HardDelete`; `SoftDelete` allows updates."
+        },
+        {
+          "key": "C",
+          "text": "Types: `ReadOnly` and `OwnerOnly`; `ReadOnly` allows setting updates."
+        },
+        {
+          "key": "D",
+          "text": "Types: `Deny` and `Audit`; `Deny` allows deletions."
+        }
+      ],
+      "correctOption": "A",
+      "answerMarkdown": "Azure Resource Locks are **`CanNotDelete` (Delete)** and **`ReadOnly`**. **`CanNotDelete`** permits reading & updating while blocking delete."
     }
   ]
 }

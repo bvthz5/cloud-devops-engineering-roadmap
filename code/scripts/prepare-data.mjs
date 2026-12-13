@@ -1168,6 +1168,8 @@ function main() {
                 questionType: q.questionType || 'single',
                 difficultyLevel: q.difficultyLevel || 'hard',
                 variantGroup: q.variantGroup || undefined,
+                domainId: q.domainId || undefined,
+                domainLabel: q.domainLabel || undefined,
                 examTags: Array.isArray(q.examTags) ? q.examTags : undefined,
                 options: Array.isArray(q.options) ? q.options : undefined,
                 correctOption: q.correctOption || undefined,
@@ -1194,6 +1196,13 @@ function main() {
           const parsed = parseMarkdownQA(raw, 'mcq');
           for (const it of parsed.items) {
             if (it.kind === 'mcq') {
+              const txt = `${it.question} ${it.answerMarkdown || ''}`.toLowerCase();
+              let inferredDomain = 'D2';
+              if (/\b(az-900|capex|opex|shared responsibility|iaas|paas|saas|composite sla|sla|availability|hybrid cloud|consumption|serverless|agility|elasticity)\b/.test(txt)) {
+                inferredDomain = 'D1';
+              } else if (/\b(policy|exemption|lock|readonly|cannotdelete|purview|cost|budget|savings plan|reserved|spot|pricing|tag|bicep|arm|what-if|monitor|kql|advisor|service health|pipeline|terraform|gitops|devops|arc|cloud shell)\b/.test(txt)) {
+                inferredDomain = 'D3';
+              }
               mcqs.push({
                 ...it,
                 id: `mcq-${mcqs.length + 1}`,
@@ -1201,6 +1210,7 @@ function main() {
                 kind: 'mcq',
                 questionType: 'single',
                 difficultyLevel: lower.includes('tough') || lower.includes('hard') ? 'hard' : undefined,
+                domainId: inferredDomain,
                 _sourcePath: relPath,
               });
             }

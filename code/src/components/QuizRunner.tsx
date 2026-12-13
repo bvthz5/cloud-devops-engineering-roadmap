@@ -22,6 +22,8 @@ import type { QAItem } from '../types';
 import { MarkdownContent } from './MarkdownContent';
 import { ExamQuestionBody, CaseStudyPane } from './ExamQuestionBody';
 import {
+  AZ900_DOMAINS,
+  AZ900_DURATION_SECONDS,
   buildExamSlate,
   detectDifficultyCapabilities,
   getOrInitAttemptState,
@@ -124,14 +126,22 @@ export function QuizRunner({
     [mcqs, difficulty, attemptState]
   );
 
-  // Live exam timer while active and unsubmitted
+  // Live exam timer while active and unsubmitted (countdown 45:00 for AZ-900 leveled exams)
   useEffect(() => {
     if (phase !== 'active' || viewMode !== 'exam' || submitted || preparedSlate.length === 0) {
       return;
     }
-    const id = setInterval(() => setElapsedSec((t) => t + 1), 1000);
+    const id = setInterval(() => {
+      setElapsedSec((t) => {
+        const next = t + 1;
+        if (capabilities.hasLevels && next >= AZ900_DURATION_SECONDS) {
+          setSubmitted(true);
+        }
+        return next;
+      });
+    }, 1000);
     return () => clearInterval(id);
-  }, [phase, viewMode, submitted, preparedSlate.length]);
+  }, [phase, viewMode, submitted, preparedSlate.length, capabilities.hasLevels]);
 
   const currentPrepared = preparedSlate[currentIdx];
   const currentItem = currentPrepared?.item;
@@ -205,25 +215,37 @@ export function QuizRunner({
     let answered = 0;
     let correct = 0;
     let incorrect = 0;
+    const byDomain: Record<'D1' | 'D2' | 'D3', { total: number; correct: number }> = {
+      D1: { total: 0, correct: 0 },
+      D2: { total: 0, correct: 0 },
+      D3: { total: 0, correct: 0 },
+    };
+
     for (const p of preparedSlate) {
       const q = p.item;
       const cid = `${moduleId}::${q.id}`;
       const res = gradeExamItem(q, mcqChoices[cid]);
+      if (q.domainId && byDomain[q.domainId]) {
+        byDomain[q.domainId].total++;
+        if (res.answered && res.correct) {
+          byDomain[q.domainId].correct++;
+        }
+      }
       if (res.answered) {
         answered++;
         if (res.correct) correct++;
         else incorrect++;
-      } else if (mcqChoices[cid]) {
-        // Partially completed multi/reorder/dropdown counts toward in-progress if needed,
-        // wait until full completion for answered counter
       }
     }
     const total = preparedSlate.length;
     const unanswered = total - answered;
     const scorePct = total > 0 ? Math.round((correct / total) * 100) : 0;
     const scaledScore = total > 0 ? Math.round((correct / total) * 1000) : 0;
-    return { total, answered, correct, incorrect, unanswered, scorePct, scaledScore };
+    return { total, answered, correct, incorrect, unanswered, scorePct, scaledScore, byDomain };
   }, [preparedSlate, moduleId, mcqChoices]);
+
+  const remainingSec = Math.max(0, AZ900_DURATION_SECONDS - elapsedSec);
+  const isLowTime = capabilities.hasLevels && remainingSec <= 300;
 
   const handleRetake = () => {
     onResetQuiz();
@@ -327,11 +349,18 @@ export function QuizRunner({
 
           {phase === 'active' && viewMode === 'exam' && (
             <div
-              className="notranslate inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-mono font-semibold text-slate-700"
+              className={`notranslate inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold ${
+                isLowTime
+                  ? 'bg-rose-50 border-rose-200 text-rose-700'
+                  : 'bg-slate-50 border-slate-200 text-slate-700'
+              }`}
               translate="no"
+              title={capabilities.hasLevels ? 'Official AZ-900 45-minute countdown' : 'Elapsed time'}
             >
-              <Clock className="w-3.5 h-3.5 text-blue-600" />
-              <span>{formatSeconds(elapsedSec)}</span>
+              <Clock className={`w-3.5 h-3.5 ${isLowTime ? 'text-rose-600' : 'text-blue-600'}`} />
+              <span>
+                {capabilities.hasLevels ? `Time Left: ${formatSeconds(remainingSec)}` : formatSeconds(elapsedSec)}
+              </span>
             </div>
           )}
 
@@ -400,10 +429,8 @@ export function QuizRunner({
             <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3.5">
               <Clock className="w-5 h-5 text-slate-600 shrink-0" />
               <div>
-                <div className="text-xs text-slate-500">Recommended Exam Time</div>
-                <div className="font-bold text-rose-700">
-                  {difficulty === 'hard' ? '60 minutes' : '30 minutes'}
-                </div>
+                <div className="text-xs text-slate-500">Official AZ-900 Exam Time</div>
+                <div className="font-bold text-rose-700">45 minutes (Countdown)</div>
               </div>
             </div>
 
@@ -460,6 +487,29 @@ export function QuizRunner({
                   </span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Official AZ-900 Stratified Domain Breakdown */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Exam Syllabus Weighting (AZ-900 Official Pattern · {preparedSlate.length} Questions)
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {AZ900_DOMAINS.map((dom) => (
+                <div
+                  key={dom.id}
+                  className="p-3 rounded-lg bg-white border border-slate-200/80 flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div className="text-xs font-bold text-slate-800">{dom.title}</div>
+                    <div className="text-[11px] text-slate-500">Official weight: {dom.weightRange}</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100 text-xs font-bold tabular-nums shrink-0">
+                    {stats.byDomain[dom.id].total} Qs
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -826,6 +876,36 @@ export function QuizRunner({
                 </div>
               </div>
             </div>
+
+            {capabilities.hasLevels && (
+              <div className="mt-5 pt-5 border-t border-slate-100 space-y-2.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Performance by Official AZ-900 Domain
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {AZ900_DOMAINS.map((dom) => {
+                    const dStats = stats.byDomain[dom.id];
+                    const dPct = dStats.total > 0 ? Math.round((dStats.correct / dStats.total) * 100) : 0;
+                    return (
+                      <div key={dom.id} className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-bold text-slate-800 truncate">{dom.title}</span>
+                          <span className="font-bold tabular-nums text-slate-900 shrink-0">
+                            {dStats.correct}/{dStats.total} ({dPct}%)
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${dPct >= 70 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                            style={{ width: `${dPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Full Review */}
