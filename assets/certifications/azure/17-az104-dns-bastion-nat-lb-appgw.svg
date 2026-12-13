@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif">
+  <defs>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#0078D4"/>
+    </marker>
+    <marker id="arrowTeal" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#008272"/>
+    </marker>
+  </defs>
+
+  <!-- Clean light slate-white canvas -->
+  <rect width="1280" height="720" fill="#F8FAFC"/>
+  <path d="M0,0 H1280 V6 H0 Z" fill="#0078D4"/>
+
+  <!-- Header -->
+  <text x="640" y="54" text-anchor="middle" font-size="28" font-weight="700" fill="#0F172A">AZ-104 Virtual Networking: DNS, Bastion, NAT Gateway, LB &amp; App Gateway</text>
+  <text x="640" y="80" text-anchor="middle" font-size="14" font-weight="500" fill="#475569">Domain 4 Core Architecture: IP Subnets, Name Resolution, Zero-Public-IP Access, Egress &amp; Load Balancing</text>
+  <rect x="570" y="92" width="140" height="3" rx="1.5" fill="#0078D4"/>
+
+  <!-- SECTION 1: TOP BAR - Subnets & Name Resolution -->
+  <g filter="url(#cardShadow)">
+    <rect x="44" y="114" width="1192" height="172" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="44" y="114" width="1192" height="40" rx="12" fill="#1E293B"/>
+    <rect x="44" y="140" width="1192" height="14" fill="#1E293B"/>
+    <text x="68" y="140" font-size="16" font-weight="700" fill="#FFFFFF">1. Azure VNet Subnetting &amp; Azure DNS Name Resolution</text>
+  </g>
+
+  <!-- Top Left Box: Subnet 5 Reserved IPs -->
+  <rect x="68" y="170" width="556" height="98" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="86" y="194" font-size="15" font-weight="700" fill="#0078D4">5 Reserved IPs Per Azure Subnet (Minimum CIDR = /29 -&gt; 3 Usable)</text>
+  <rect x="86" y="206" width="96" height="46" rx="6" fill="#0078D4"/>
+  <text x="134" y="226" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">.0</text>
+  <text x="134" y="242" text-anchor="middle" font-size="11" fill="#E0F2FE">Network ID</text>
+
+  <rect x="192" y="206" width="98" height="46" rx="6" fill="#0078D4"/>
+  <text x="241" y="226" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">.1</text>
+  <text x="241" y="242" text-anchor="middle" font-size="11" fill="#E0F2FE">Default GW</text>
+
+  <rect x="300" y="206" width="110" height="46" rx="6" fill="#008272"/>
+  <text x="355" y="226" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">.2 &amp; .3</text>
+  <text x="355" y="242" text-anchor="middle" font-size="11" fill="#CCFBF1">Azure DNS IPs</text>
+
+  <rect x="420" y="206" width="102" height="46" rx="6" fill="#475569"/>
+  <text x="471" y="226" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">.255 (last)</text>
+  <text x="471" y="242" text-anchor="middle" font-size="11" fill="#E2E8F0">Broadcast</text>
+
+  <rect x="532" y="206" width="78" height="46" rx="6" fill="#FFFFFF" stroke="#0078D4" stroke-width="1.5"/>
+  <text x="571" y="226" text-anchor="middle" font-size="12" font-weight="700" fill="#0F172A">Standard PIP</text>
+  <text x="571" y="242" text-anchor="middle" font-size="10" fill="#D83B01">Static + NSG</text>
+
+  <!-- Top Right Box: Public DNS vs Private DNS -->
+  <rect x="646" y="170" width="278" height="98" rx="8" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1"/>
+  <text x="664" y="194" font-size="14" font-weight="700" fill="#1D4ED8">Azure Public DNS Zones</text>
+  <text x="664" y="216" font-size="12.5" fill="#1E293B">- Delegate 4 NS records at registrar</text>
+  <text x="664" y="236" font-size="12.5" fill="#1E293B">- Alias records (@ apex -&gt; PIP/AFD/TM)</text>
+  <text x="664" y="256" font-size="12.5" fill="#1E293B">- Standard records: A, AAAA, CNAME, TXT</text>
+
+  <rect x="938" y="170" width="278" height="98" rx="8" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1"/>
+  <text x="956" y="194" font-size="14" font-weight="700" fill="#0F766E">Azure Private DNS Zones</text>
+  <text x="956" y="216" font-size="12.5" fill="#1E293B">- Resolution link: query across VNets</text>
+  <text x="956" y="236" font-size="12.5" fill="#1E293B">- Auto-registration: 1 Private Zone / VNet</text>
+  <text x="956" y="256" font-size="12.5" fill="#1E293B">- Supports Private Link (privatelink.*)</text>
+
+  <!-- SECTION 2: BOTTOM LEFT - Secure Access & Egress -->
+  <g filter="url(#cardShadow)">
+    <rect x="44" y="308" width="468" height="378" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="44" y="308" width="468" height="42" rx="12" fill="#008272"/>
+    <rect x="44" y="336" width="468" height="14" fill="#008272"/>
+    <text x="68" y="335" font-size="16" font-weight="700" fill="#FFFFFF">2. Secure VM Access &amp; Outbound Egress</text>
+  </g>
+
+  <!-- Bastion Card -->
+  <rect x="66" y="368" width="424" height="142" rx="8" fill="#F8FAFC" stroke="#008272" stroke-width="1.5"/>
+  <rect x="82" y="382" width="136" height="24" rx="4" fill="#008272"/>
+  <text x="150" y="398" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Azure Bastion</text>
+  <text x="232" y="398" font-size="13" font-weight="700" fill="#0F172A">Zero Public IP RDP / SSH</text>
+  <text x="82" y="426" font-size="12.5" fill="#334155">- Required Subnet: <tspan font-weight="700" fill="#0F172A">AzureBastionSubnet</tspan> (min <tspan font-weight="700" fill="#D83B01">/26</tspan>)</text>
+  <text x="82" y="448" font-size="12.5" fill="#334155">- Traffic: Browser/CLI TLS (<tspan font-weight="700">HTTPS :443</tspan>) -&gt; Private IP :22/:3389</text>
+  <text x="82" y="470" font-size="12.5" fill="#334155">- Standard/Premium SKUs: Native client, Shareable Links,</text>
+  <text x="92" y="490" font-size="12.5" fill="#334155">IP-based connection &amp; session recording</text>
+
+  <!-- NAT Gateway Card -->
+  <rect x="66" y="526" width="424" height="140" rx="8" fill="#FFF7ED" stroke="#D83B01" stroke-width="1.5"/>
+  <rect x="82" y="540" width="160" height="24" rx="4" fill="#D83B01"/>
+  <text x="162" y="556" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Azure NAT Gateway</text>
+  <text x="254" y="556" font-size="13" font-weight="700" fill="#0F172A">Outbound SNAT Scale</text>
+  <text x="82" y="584" font-size="12.5" fill="#334155">- Fixes <tspan font-weight="700" fill="#9A3412">SNAT port exhaustion</tspan> (64,512 SNAT ports/PIP)</text>
+  <text x="82" y="606" font-size="12.5" fill="#334155">- Attached to <tspan font-weight="700">Subnets</tspan>; uses up to <tspan font-weight="700">16 Public IPs / Prefix</tspan></text>
+  <text x="82" y="628" font-size="12.5" fill="#334155">- <tspan font-weight="700" fill="#D83B01">Precedence Rule:</tspan> Automatically overrides Load Balancer</text>
+  <text x="92" y="648" font-size="12.5" fill="#334155">default outbound rules for internet egress (no UDR needed)</text>
+
+  <!-- SECTION 3: BOTTOM RIGHT - Load Balancing & Traffic Delivery -->
+  <g filter="url(#cardShadow)">
+    <rect x="534" y="308" width="702" height="378" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+    <rect x="534" y="308" width="702" height="42" rx="12" fill="#5C2D91"/>
+    <rect x="534" y="336" width="702" height="14" fill="#5C2D91"/>
+    <text x="558" y="335" font-size="16" font-weight="700" fill="#FFFFFF">3. Traffic Distribution: Load Balancer (L4), Application Gateway (L7) &amp; Traffic Manager</text>
+  </g>
+
+  <!-- L4 Load Balancer Card -->
+  <rect x="556" y="368" width="322" height="214" rx="8" fill="#EFF6FF" stroke="#0078D4" stroke-width="1.5"/>
+  <rect x="572" y="382" width="190" height="24" rx="4" fill="#0078D4"/>
+  <text x="667" y="398" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Azure Load Balancer (Layer 4)</text>
+  <text x="572" y="426" font-size="12.5" font-weight="700" fill="#0F172A">TCP / UDP Pass-Through (Low Latency)</text>
+  <text x="572" y="450" font-size="12" fill="#334155">- Public or Internal; <tspan font-weight="700">Standard SKU + Static PIP</tspan></text>
+  <text x="572" y="472" font-size="12" fill="#334155">- Backend pool VMs require <tspan font-weight="700" fill="#D83B01">explicit NSG allow</tspan></text>
+  <text x="572" y="494" font-size="12" fill="#334155">- <tspan font-weight="700">Health Probes:</tspan> TCP, HTTP, HTTPS status checks</text>
+  <text x="572" y="516" font-size="12" fill="#334155">- <tspan font-weight="700">LB Rules:</tspan> Tuple hash (None / IP / IP+Proto)</text>
+  <text x="572" y="538" font-size="12" fill="#334155">- <tspan font-weight="700">Inbound NAT Rules:</tspan> Forward port -&gt; 1 VM</text>
+  <text x="572" y="560" font-size="12" fill="#334155">- <tspan font-weight="700">HA Ports:</tspan> All ports/proto for NVA appliances</text>
+
+  <!-- L7 Application Gateway Card -->
+  <rect x="894" y="368" width="322" height="214" rx="8" fill="#F5F3FF" stroke="#5C2D91" stroke-width="1.5"/>
+  <rect x="910" y="382" width="210" height="24" rx="4" fill="#5C2D91"/>
+  <text x="1015" y="398" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Application Gateway (Layer 7)</text>
+  <text x="910" y="426" font-size="12.5" font-weight="700" fill="#0F172A">HTTP / HTTPS Reverse Proxy + WAF</text>
+  <text x="910" y="450" font-size="12" fill="#334155">- Requires <tspan font-weight="700">dedicated subnet</tspan> (v2 Autoscale/Zones)</text>
+  <text x="910" y="472" font-size="12" fill="#334155">- <tspan font-weight="700">Path-based routing:</tspan> /images/* vs /video/*</text>
+  <text x="910" y="494" font-size="12" fill="#334155">- <tspan font-weight="700">Multi-site hosting:</tspan> Multiple domains on 1 GW</text>
+  <text x="910" y="516" font-size="12" fill="#334155">- <tspan font-weight="700">SSL Termination</tspan> &amp; End-to-End TLS</text>
+  <text x="910" y="538" font-size="12" fill="#334155">- <tspan font-weight="700">Cookie-based affinity</tspan> &amp; URL Redirect</text>
+  <text x="910" y="560" font-size="12" fill="#334155">- Integrated <tspan font-weight="700" fill="#5C2D91">WAF v2</tspan> (OWASP SQLi / XSS protection)</text>
+
+  <!-- Bottom Strip: Traffic Manager -->
+  <rect x="556" y="596" width="660" height="70" rx="8" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.5"/>
+  <text x="574" y="620" font-size="13.5" font-weight="700" fill="#0F172A">Azure Traffic Manager (Global DNS-Based Routing — Non-Proxy)</text>
+  <text x="574" y="644" font-size="12.5" fill="#334155">Steers client DNS queries globally across Azure or External endpoints using <tspan font-weight="700" fill="#0078D4">6 Methods:</tspan> Priority | Weighted | Performance | Geographic | Multivalue | Subnet</text>
+</svg>
