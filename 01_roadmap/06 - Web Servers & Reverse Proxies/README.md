@@ -571,4 +571,4 @@ sudo journalctl -u nginx -n 50 --no-pager
 
 | Previous | Index | Next |
 | :--- | :---: | ---: |
-| [← Azure Services & Types Short Notes](./13-Azure-Services-and-Types-Deep-Dive-Short-Notes.md) | [Index](../README.md) | [Monitoring, Logging & Observability Short Notes →](./15-Monitoring-Logging-and-Observability-Short-Notes.md) |
+| [← Stage 05: Programming & Scripting](../05%20-%20Programming%20%26%20Scripting/09-Kubernetes-Client-Go-and-Custom-Controllers/12-Quick-Revision.md) | [Index](../../README.md) | [01 - Event-Driven Architecture & Worker Model →](./01-Nginx-Architecture-and-Configuration/01-Event-Driven-Architecture-and-Worker-Model.md) |

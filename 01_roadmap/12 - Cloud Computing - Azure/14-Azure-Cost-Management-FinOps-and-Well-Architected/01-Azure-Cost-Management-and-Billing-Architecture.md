@@ -113,4 +113,4 @@ az consumption budget create \
 
 | Previous | Index | Next |
 | :--- | :---: | ---: |
-| [← Module Overview](./00-Overview.md) | [Index](../../../README.md) | [02 - Resource Tagging Governance and Cost Allocation →](./02-Resource-Tagging-Governance-and-Cost-Allocation.md) |
+| [← Prev Module (13-Azure-Hybrid-Cloud-and-Azure-Arc)](../13-Azure-Hybrid-Cloud-and-Azure-Arc/12-Quick-Revision.md) | [Index](../../../README.md) | [02 - Resource Tagging Governance and Cost Allocation →](./02-Resource-Tagging-Governance-and-Cost-Allocation.md) |

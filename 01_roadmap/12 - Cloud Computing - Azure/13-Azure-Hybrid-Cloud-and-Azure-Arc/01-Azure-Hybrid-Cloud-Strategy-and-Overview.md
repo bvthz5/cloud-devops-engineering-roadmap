@@ -75,4 +75,4 @@ Azure Hybrid Cloud is an integrated architectural approach that unifies on-premi
 
 | Previous | Index | Next |
 | :--- | :---: | ---: |
-| [← Module Overview](./00-Overview.md) | [Index](../../../README.md) | [02 - Azure Arc Enabled Servers Architecture and Onboarding →](./02-Azure-Arc-Enabled-Servers-Architecture-and-Onboarding.md) |
+| [← Prev Module (12-Azure-Security-Key-Vault-Policies-and-Defender-for-Cloud)](../12-Azure-Security-Key-Vault-Policies-and-Defender-for-Cloud/12-Quick-Revision.md) | [Index](../../../README.md) | [02 - Azure Arc Enabled Servers Architecture and Onboarding →](./02-Azure-Arc-Enabled-Servers-Architecture-and-Onboarding.md) |

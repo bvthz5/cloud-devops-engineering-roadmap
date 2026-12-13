@@ -109,4 +109,4 @@ Azure Bicep is an **abstraction layer (DSL) that transpiles directly into ARM JS
 
 | Previous | Index | Next |
 | :--- | :---: | ---: |
-| [← Module Overview](./00-Overview.md) | [Index](../../../README.md) | [02 - Bicep Language Syntax Parameters Variables and Outputs →](./02-Bicep-Language-Syntax-Parameters-Variables-and-Outputs.md) |
+| [← Prev Module (10-Azure-Monitor-Log-Analytics-and-Application-Insights)](../10-Azure-Monitor-Log-Analytics-and-Application-Insights/12-Quick-Revision.md) | [Index](../../../README.md) | [02 - Bicep Language Syntax Parameters Variables and Outputs →](./02-Bicep-Language-Syntax-Parameters-Variables-and-Outputs.md) |

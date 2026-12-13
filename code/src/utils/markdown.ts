@@ -64,6 +64,15 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function slugifyHeading(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/<[^>]+>/g, '')
+    .replace(/[^\w\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
+
 const markedInstance = new Marked({
   gfm: true,
   breaks: false,
@@ -114,12 +123,19 @@ markedInstance.use({
       }
       return `<div class="table-scroll-wrapper"><table><thead>${header}</thead>${body ? `<tbody>${body}</tbody>` : ''}</table></div>`;
     },
+    heading(this: Renderer, { tokens, depth }: Tokens.Heading): string {
+      const html = this.parser.parseInline(tokens);
+      const id = slugifyHeading(html);
+      const idAttr = id ? ` id="${escapeHtml(id)}"` : '';
+      return `<h${depth}${idAttr}>${html}</h${depth}>\n`;
+    },
     link(this: Renderer, { href, title, tokens }: Tokens.Link): string {
       const body = this.parser.parseInline(tokens);
       const safeHref = href && /^(https?:\/\/|#|\/|\.)/i.test(href) ? href : '#';
       const isExternal = /^https?:\/\//i.test(safeHref);
+      const isStaticAsset = /^\.?\/assets\//i.test(safeHref);
       const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
-      const targetAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+      const targetAttr = isExternal || isStaticAsset ? ' target="_blank" rel="noopener noreferrer"' : '';
       return `<a href="${escapeHtml(safeHref)}"${titleAttr}${targetAttr}>${body}</a>`;
     },
   },

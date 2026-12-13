@@ -20,6 +20,39 @@ export function MarkdownContent({ markdown, inline = false, className = '' }: Ma
 
     const handleClick = async (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
+      const anchor = target?.closest('a') as HTMLAnchorElement | null;
+      if (anchor) {
+        const rawHref = anchor.getAttribute('href') || '';
+        if (rawHref.startsWith('#') && !rawHref.startsWith('#/')) {
+          e.preventDefault();
+          const rawId = rawHref.slice(1);
+          if (rawId) {
+            let decodedId = rawId;
+            try {
+              decodedId = decodeURIComponent(rawId);
+            } catch {
+              // keep rawId
+            }
+            const headingEl =
+              document.getElementById(decodedId) ||
+              document.getElementById(decodedId.toLowerCase());
+            if (headingEl) {
+              headingEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }
+          return;
+        }
+        if (rawHref.startsWith('#/')) {
+          e.preventDefault();
+          if (window.location.hash === rawHref) {
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+          } else {
+            window.location.hash = rawHref;
+          }
+          return;
+        }
+      }
+
       const btn = target?.closest('.code-copy-btn') as HTMLButtonElement | null;
       if (!btn) return;
       const encoded = btn.getAttribute('data-copy-code');

@@ -111,4 +111,4 @@ az keyvault secret show \
 
 | Previous | Index | Next |
 | :--- | :---: | ---: |
-| [← Module Overview](./00-Overview.md) | [Index](../../../README.md) | [02 - Key Vault Access Policies vs Azure RBAC Control →](./02-Key-Vault-Access-Policies-vs-Azure-RBAC-Control.md) |
+| [← Prev Module (11-Azure-Bicep-and-ARM-Templates)](../11-Azure-Bicep-and-ARM-Templates/12-Quick-Revision.md) | [Index](../../../README.md) | [02 - Key Vault Access Policies vs Azure RBAC Control →](./02-Key-Vault-Access-Policies-vs-Azure-RBAC-Control.md) |

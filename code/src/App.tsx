@@ -20,16 +20,32 @@ import { ModuleViewer } from './components/ModuleViewer';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { GoogleTranslate } from './components/GoogleTranslate';
 
+type ModuleTab = 'notes' | 'scenarios' | 'qa' | 'mcq';
+
 type RouteState =
   | { view: 'home' }
   | { view: 'topic'; collectionId: string; topicId: string }
-  | { view: 'module'; moduleId: string };
+  | { view: 'module'; moduleId: string; tab?: ModuleTab; itemId?: string; anchor?: string };
 
 function parseHashRoute(): RouteState {
   const hash = window.location.hash;
   if (hash.startsWith('#/module/')) {
-    const moduleId = decodeURIComponent(hash.slice('#/module/'.length));
-    if (moduleId) return { view: 'module', moduleId };
+    const raw = hash.slice('#/module/'.length);
+    const qIdx = raw.indexOf('?');
+    const rawModuleId = qIdx === -1 ? raw : raw.slice(0, qIdx);
+    const rawQuery = qIdx === -1 ? '' : raw.slice(qIdx + 1);
+    const moduleId = decodeURIComponent(rawModuleId);
+    if (moduleId) {
+      const params = new URLSearchParams(rawQuery);
+      const tabParam = params.get('tab');
+      const tab: ModuleTab | undefined =
+        tabParam === 'notes' || tabParam === 'scenarios' || tabParam === 'qa' || tabParam === 'mcq'
+          ? tabParam
+          : undefined;
+      const itemId = params.get('item') || undefined;
+      const anchor = params.get('anchor') || undefined;
+      return { view: 'module', moduleId, tab, itemId, anchor };
+    }
   }
   if (hash.startsWith('#/topic/')) {
     const rest = hash.slice('#/topic/'.length);
@@ -43,8 +59,19 @@ export function App() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [catalogError, setCatalogError] = useState('');
   const [route, setRoute] = useState<RouteState>(parseHashRoute);
-  const [focusItemId, setFocusItemId] = useState<string | null>(null);
-  const [initialModuleTab, setInitialModuleTab] = useState<'notes' | 'scenarios' | 'qa' | 'mcq' | null>(null);
+  const [focusItemId, setFocusItemId] = useState<string | null>(() => {
+    const r = parseHashRoute();
+    return r.view === 'module' ? r.itemId ?? null : null;
+  });
+  const [initialModuleTab, setInitialModuleTab] = useState<ModuleTab | null>(() => {
+    const r = parseHashRoute();
+    return r.view === 'module' ? r.tab ?? null : null;
+  });
+  const [focusAnchor, setFocusAnchor] = useState<string | null>(() => {
+    const r = parseHashRoute();
+    return r.view === 'module' ? r.anchor ?? null : null;
+  });
+  const [focusNonce, setFocusNonce] = useState(0);
   const [moduleData, setModuleData] = useState<ModulePayload | null>(null);
   const [moduleLoading, setModuleLoading] = useState(false);
   const [moduleError, setModuleError] = useState('');
@@ -105,8 +132,18 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      setRoute(parseHashRoute());
-      setFocusItemId(null);
+      const nextRoute = parseHashRoute();
+      setRoute(nextRoute);
+      if (nextRoute.view === 'module') {
+        setFocusItemId(nextRoute.itemId ?? null);
+        setInitialModuleTab(nextRoute.tab ?? null);
+        setFocusAnchor(nextRoute.anchor ?? null);
+      } else {
+        setFocusItemId(null);
+        setInitialModuleTab(null);
+        setFocusAnchor(null);
+      }
+      setFocusNonce((n) => n + 1);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -177,7 +214,7 @@ export function App() {
         setModuleData(data);
         setModuleLoading(false);
         recordRecentModule(activeModuleId);
-        if (!focusItemId) {
+        if (!window.location.hash.includes('item=') && !window.location.hash.includes('anchor=')) {
           window.scrollTo({ top: 0, behavior: 'auto' });
         }
       })
@@ -190,17 +227,21 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeModuleId, catalog, moduleLookup, recordRecentModule, focusItemId]);
+  }, [activeModuleId, catalog, moduleLookup, recordRecentModule]);
 
   const navigateHome = useCallback(() => {
     window.location.hash = '#/';
     setRoute({ view: 'home' });
     setFocusItemId(null);
+    setInitialModuleTab(null);
+    setFocusAnchor(null);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   const navigateToTopic = useCallback((collectionId: string, topicId: string) => {
     setFocusItemId(null);
+    setInitialModuleTab(null);
+    setFocusAnchor(null);
     setRoute({ view: 'topic', collectionId, topicId });
     window.location.hash = `#/topic/${encodeURIComponent(collectionId)}/${encodeURIComponent(topicId)}`;
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -210,12 +251,18 @@ export function App() {
     (
       moduleId: string,
       itemId: string | null = null,
-      tab: 'notes' | 'scenarios' | 'qa' | 'mcq' | null = null
+      tab: ModuleTab | null = null
     ) => {
       setFocusItemId(itemId);
       setInitialModuleTab(tab);
-      setRoute({ view: 'module', moduleId });
-      window.location.hash = `#/module/${encodeURIComponent(moduleId)}`;
+      setFocusAnchor(null);
+      setFocusNonce((n) => n + 1);
+      setRoute({ view: 'module', moduleId, tab: tab ?? undefined, itemId: itemId ?? undefined });
+      const params = new URLSearchParams();
+      if (tab) params.set('tab', tab);
+      if (itemId) params.set('item', itemId);
+      const qs = params.toString();
+      window.location.hash = `#/module/${encodeURIComponent(moduleId)}${qs ? `?${qs}` : ''}`;
     },
     []
   );
@@ -451,6 +498,8 @@ export function App() {
               prevModule={prevModule}
               nextModule={nextModule}
               focusItemId={focusItemId}
+              focusAnchor={focusAnchor}
+              focusNonce={focusNonce}
               initialTab={initialModuleTab}
               mastered={mastered}
               flagged={flagged}

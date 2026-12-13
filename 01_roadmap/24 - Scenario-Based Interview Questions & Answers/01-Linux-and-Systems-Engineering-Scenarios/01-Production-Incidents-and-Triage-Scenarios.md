@@ -123,5 +123,5 @@ tune2fs -l /dev/sda1 | grep -i 'inode count'
 
 | Previous | Index | Next |
 | :--- | :---: | ---: |
-| [← 12 - Quick Revision Guide](../../23 - Real-World Projects & Enterprise Architectures/12-Project-Multi-Cloud-FinOps-Cost-Optimization-and-Governance/12-Quick-Revision.md) | [Index](../../../README.md) | [Linux & Systems Engineering Interview Scenarios: Architecture & Scaling Scenarios →](02-Architecture-and-Scaling-Scenarios.md) |
+| [← 12 - Quick Revision Guide](../../23%20-%20Real-World%20Projects%20%26%20Enterprise%20Architectures/12-Project-Multi-Cloud-FinOps-Cost-Optimization-and-Governance/12-Quick-Revision.md) | [Index](../../../README.md) | [Linux & Systems Engineering Interview Scenarios: Architecture & Scaling Scenarios →](02-Architecture-and-Scaling-Scenarios.md) |
 

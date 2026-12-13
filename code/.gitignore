@@ -5,8 +5,9 @@ node_modules/
 dist/
 dist-ssr/
 
-# Auto-generated Q&A static JSON data (rebuilt via `npm run prepare-data`)
+# Auto-generated Q&A static JSON data & synced assets (rebuilt via `npm run prepare-data`)
 public/data/
+public/assets/
 
 # TypeScript build info & caches
 *.tsbuildinfo

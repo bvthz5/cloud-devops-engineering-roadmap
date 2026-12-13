@@ -9,6 +9,12 @@ const CODE_ROOT = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(CODE_ROOT, '..');
 const OUT_DIR = path.join(CODE_ROOT, 'public', 'data');
 const TOPICS_DIR = path.join(OUT_DIR, 'topics');
+const ASSETS_SRC_DIR = path.join(REPO_ROOT, 'assets');
+const ASSETS_OUT_DIR = path.join(CODE_ROOT, 'public', 'assets');
+
+const routeMap = new Map();
+const pendingPayloads = [];
+const unresolvedLinks = [];
 
 function ensureCleanDir(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
@@ -377,13 +383,219 @@ function cleanReadmeOverview(rawMd) {
     .join('\n')
     .replace(/^\s*#\s+.+\n+/, '')
     .trim();
-  md = md.replace(/\[([^\]]+)\]\(\.\/[^)]+\)/g, '$1');
   return stripTrailingNavTable(md).slice(0, 16000);
 }
 
-function writeModuleFile(slug, payload) {
-  const filePath = path.join(TOPICS_DIR, `${slug}.json`);
-  fs.writeFileSync(filePath, JSON.stringify(payload), 'utf8');
+function normalizeRepoPath(p) {
+  return p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
+function registerRoute(repoRelPath, spaUrl) {
+  if (!repoRelPath) return;
+  const key = normalizeRepoPath(repoRelPath);
+  if (!routeMap.has(key)) {
+    routeMap.set(key, spaUrl);
+  }
+}
+
+function syncPublicAssets() {
+  ensureCleanDir(ASSETS_OUT_DIR);
+  if (!fs.existsSync(ASSETS_SRC_DIR)) return;
+  const assetFiles = collectFilesRecursive(ASSETS_SRC_DIR, () => true);
+  for (const srcFile of assetFiles) {
+    const relFromAssets = path.relative(ASSETS_SRC_DIR, srcFile).replace(/\\/g, '/');
+    const destFile = path.join(ASSETS_OUT_DIR, relFromAssets);
+    fs.mkdirSync(path.dirname(destFile), { recursive: true });
+    fs.copyFileSync(srcFile, destFile);
+    registerRoute(`assets/${relFromAssets}`, `./assets/${relFromAssets}`);
+  }
+}
+
+function resolveRelativeHref(href, sourceRelPath) {
+  if (!href) return href;
+  if (/^(https?:|mailto:|tel:|data:)/i.test(href)) return href;
+  if (href.startsWith('#')) return href;
+
+  const hashIdx = href.indexOf('#');
+  const rawPathPart = hashIdx === -1 ? href : href.slice(0, hashIdx);
+  const fragment = hashIdx === -1 ? '' : href.slice(hashIdx + 1);
+  const cleanPathPart = rawPathPart.split('?')[0];
+  if (!cleanPathPart) {
+    return fragment ? `#${fragment}` : href;
+  }
+
+  let decodedPath = cleanPathPart;
+  try {
+    decodedPath = decodeURIComponent(cleanPathPart);
+  } catch {
+    // keep raw path if malformed percent encoding
+  }
+
+  const sourceDir = path.posix.dirname(sourceRelPath.replace(/\\/g, '/'));
+  const combined = sourceDir === '.' ? decodedPath : `${sourceDir}/${decodedPath}`;
+  const normalized = path.posix.normalize(combined).replace(/\/+$/, '').toLowerCase();
+
+  let target = routeMap.get(normalized);
+  if (!target && normalized.endsWith('/readme.md')) {
+    target = routeMap.get(normalized.slice(0, -'/readme.md'.length));
+  }
+
+  if (!target) {
+    unresolvedLinks.push({ source: sourceRelPath, href, resolved: normalized });
+    return href;
+  }
+
+  if (target.startsWith('#/')) {
+    if (fragment) {
+      const sep = target.includes('?') ? '&' : '?';
+      return `${target}${sep}anchor=${encodeURIComponent(fragment)}`;
+    }
+    return target;
+  }
+
+  return fragment ? `${target}#${fragment}` : target;
+}
+
+function rewriteMarkdownLinks(markdown, sourceRelPath) {
+  if (!markdown || !sourceRelPath) return markdown;
+  const lines = markdown.split('\n');
+  let inFence = false;
+  let fenceChar = '';
+  const outLines = [];
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const fenceMatch = trimmed.match(/^(```+|~~~+)/);
+    if (fenceMatch) {
+      const ch = fenceMatch[1][0];
+      if (!inFence) {
+        inFence = true;
+        fenceChar = ch;
+      } else if (ch === fenceChar) {
+        inFence = false;
+        fenceChar = '';
+      }
+      outLines.push(line);
+      continue;
+    }
+
+    if (inFence) {
+      outLines.push(line);
+      continue;
+    }
+
+    let result = '';
+    let i = 0;
+    while (i < line.length) {
+      if (line[i] === '`') {
+        let ticks = 1;
+        while (line[i + ticks] === '`') ticks++;
+        const closeIdx = line.indexOf('`'.repeat(ticks), i + ticks);
+        if (closeIdx !== -1) {
+          result += line.slice(i, closeIdx + ticks);
+          i = closeIdx + ticks;
+          continue;
+        }
+      }
+
+      if (line[i] === '[' && line[i - 1] !== '\\') {
+        let j = i + 1;
+        let bracketDepth = 1;
+        while (j < line.length && bracketDepth > 0) {
+          if (line[j] === '`' && line[j - 1] !== '\\') {
+            let ticks = 1;
+            while (line[j + ticks] === '`') ticks++;
+            const closeTick = line.indexOf('`'.repeat(ticks), j + ticks);
+            if (closeTick !== -1) {
+              j = closeTick + ticks;
+              continue;
+            }
+          }
+          if (line[j] === '[' && line[j - 1] !== '\\') bracketDepth++;
+          else if (line[j] === ']' && line[j - 1] !== '\\') bracketDepth--;
+          j++;
+        }
+
+        if (bracketDepth === 0 && line[j] === '(') {
+          let k = j + 1;
+          let parenDepth = 1;
+          while (k < line.length && parenDepth > 0) {
+            if (line[k] === '(' && line[k - 1] !== '\\') parenDepth++;
+            else if (line[k] === ')' && line[k - 1] !== '\\') parenDepth--;
+            k++;
+          }
+          if (parenDepth === 0) {
+            const label = line.slice(i + 1, j - 1);
+            const rawInner = line.slice(j + 1, k - 1).trim();
+            const spaceMatch = rawInner.match(/^(\S+)(\s+[\s\S]+)?$/);
+            if (spaceMatch) {
+              const rawHref = spaceMatch[1];
+              const titlePart = spaceMatch[2] || '';
+              const unwrappedHref =
+                rawHref.startsWith('<') && rawHref.endsWith('>') ? rawHref.slice(1, -1) : rawHref;
+              const rewrittenHref = resolveRelativeHref(unwrappedHref, sourceRelPath);
+              const rewrittenLabel = rewriteMarkdownLinks(label, sourceRelPath);
+              result += `[${rewrittenLabel}](${rewrittenHref}${titlePart})`;
+              i = k;
+              continue;
+            }
+          }
+        }
+      }
+
+      result += line[i];
+      i++;
+    }
+    outLines.push(result);
+  }
+
+  return outLines.join('\n');
+}
+
+function writeModuleFile(slug, payload, sourceRelPath = '') {
+  pendingPayloads.push({ slug, payload, sourceRelPath });
+}
+
+function flushPendingPayloads() {
+  for (const { slug, payload, sourceRelPath } of pendingPayloads) {
+    if (payload.overviewMarkdown && sourceRelPath) {
+      payload.overviewMarkdown = rewriteMarkdownLinks(payload.overviewMarkdown, sourceRelPath);
+    }
+    if (payload.introMarkdown && sourceRelPath) {
+      payload.introMarkdown = rewriteMarkdownLinks(payload.introMarkdown, sourceRelPath);
+    }
+    if (Array.isArray(payload.notes)) {
+      for (const note of payload.notes) {
+        note.markdown = rewriteMarkdownLinks(note.markdown, note.sourcePath);
+      }
+    }
+    if (Array.isArray(payload.scenarios)) {
+      for (const scen of payload.scenarios) {
+        scen.markdown = rewriteMarkdownLinks(scen.markdown, scen.sourcePath);
+      }
+    }
+    if (Array.isArray(payload.items)) {
+      for (const item of payload.items) {
+        const itemSrc = item._sourcePath || sourceRelPath || payload.sourcePath;
+        if (item.answerMarkdown && itemSrc) {
+          item.answerMarkdown = rewriteMarkdownLinks(item.answerMarkdown, itemSrc);
+        }
+        delete item._sourcePath;
+      }
+    }
+    if (Array.isArray(payload.mcqs)) {
+      for (const mcq of payload.mcqs) {
+        const mcqSrc = mcq._sourcePath || sourceRelPath || payload.sourcePath;
+        if (mcq.answerMarkdown && mcqSrc) {
+          mcq.answerMarkdown = rewriteMarkdownLinks(mcq.answerMarkdown, mcqSrc);
+        }
+        delete mcq._sourcePath;
+      }
+    }
+
+    const filePath = path.join(TOPICS_DIR, `${slug}.json`);
+    fs.writeFileSync(filePath, JSON.stringify(payload), 'utf8');
+  }
 }
 
 function processMarkdownSource({
@@ -414,6 +626,9 @@ function processMarkdownSource({
   const rawSlug = `${collectionId}-${topicId}-${slugify(title)}-${shortHash(relPath)}`;
   const slug = rawSlug.slice(0, 100);
   const difficulties = Array.from(new Set(items.map((i) => i.difficulty)));
+  const taggedItems = items.map((item) => ({ ...item, _sourcePath: relPath }));
+
+  registerRoute(relPath, `#/module/${encodeURIComponent(slug)}`);
 
   const modulePayload = {
     id: slug,
@@ -426,10 +641,10 @@ function processMarkdownSource({
     sourcePath: relPath,
     kind: effectiveKind,
     introMarkdown: parsed.introMarkdown,
-    items,
+    items: taggedItems,
   };
 
-  writeModuleFile(slug, modulePayload);
+  writeModuleFile(slug, modulePayload, relPath);
 
   return [
     {
@@ -481,10 +696,16 @@ function processRoadmapSubModule({
 
   if (mdFiles.length === 0) return null;
 
+  const slug = `roadmap-${topicId}-${slugify(subName)}-${shortHash(relDir)}`.slice(0, 100);
+  const encodedSlug = encodeURIComponent(slug);
+
   const notes = [];
   const scenarios = [];
   const qaItems = [];
   const mcqItems = [];
+
+  registerRoute(relDir, `#/module/${encodedSlug}`);
+  registerRoute(`${relDir}/readme.md`, `#/module/${encodedSlug}`);
 
   for (const entry of mdFiles) {
     const filePath = path.join(subDirPath, entry.name);
@@ -501,19 +722,25 @@ function processRoadmapSubModule({
           id: `mcq-${mcqItems.length + 1}`,
           number: `Q${mcqItems.length + 1}`,
           kind: 'mcq',
+          _sourcePath: relPath,
         });
+      }
+      if (parsed.items.length > 0) {
+        registerRoute(relPath, `#/module/${encodedSlug}?tab=mcq`);
       }
       // Fallback if MCQ file only has prompt bullets without options
       if (parsed.items.length === 0) {
         const cleaned = cleanNoteBody(raw);
         if (cleaned.length > 20) {
+          const noteId = `note-${notes.length + 1}`;
           notes.push({
-            id: `note-${notes.length + 1}`,
+            id: noteId,
             title: docTitle,
             markdown: cleaned,
             sourcePath: relPath,
             category: 'revision',
           });
+          registerRoute(relPath, `#/module/${encodedSlug}?tab=notes&item=${noteId}`);
         }
       }
     } else if (lower.includes('interview')) {
@@ -522,30 +749,38 @@ function processRoadmapSubModule({
         qaItems.push({
           ...it,
           id: `qa-${qaItems.length + 1}`,
+          _sourcePath: relPath,
         });
+      }
+      if (parsed.items.length > 0) {
+        registerRoute(relPath, `#/module/${encodedSlug}?tab=qa`);
       }
       if (parsed.items.length === 0) {
         const cleaned = cleanNoteBody(raw);
         if (cleaned.length > 20) {
+          const noteId = `note-${notes.length + 1}`;
           notes.push({
-            id: `note-${notes.length + 1}`,
+            id: noteId,
             title: docTitle,
             markdown: cleaned,
             sourcePath: relPath,
             category: 'revision',
           });
+          registerRoute(relPath, `#/module/${encodedSlug}?tab=notes&item=${noteId}`);
         }
       }
     } else if (lower.includes('scenario') || lower.includes('troubleshoot')) {
       const cleaned = cleanNoteBody(raw);
       if (cleaned.length > 20) {
+        const scenId = `scen-${scenarios.length + 1}`;
         scenarios.push({
-          id: `scen-${scenarios.length + 1}`,
+          id: scenId,
           title: docTitle,
           markdown: cleaned,
           sourcePath: relPath,
           category: lower.includes('troubleshoot') ? 'troubleshooting' : 'scenario',
         });
+        registerRoute(relPath, `#/module/${encodedSlug}?tab=scenarios&item=${scenId}`);
       }
     } else {
       const cleaned = cleanNoteBody(raw);
@@ -555,13 +790,15 @@ function processRoadmapSubModule({
           : lower.includes('revision')
           ? 'revision'
           : 'note';
+        const noteId = `note-${notes.length + 1}`;
         notes.push({
-          id: `note-${notes.length + 1}`,
+          id: noteId,
           title: docTitle,
           markdown: cleaned,
           sourcePath: relPath,
           category,
         });
+        registerRoute(relPath, `#/module/${encodedSlug}?tab=notes&item=${noteId}`);
       }
     }
   }
@@ -570,7 +807,6 @@ function processRoadmapSubModule({
     return null;
   }
 
-  const slug = `roadmap-${topicId}-${slugify(subName)}-${shortHash(relDir)}`.slice(0, 100);
   const difficulties = Array.from(
     new Set([...qaItems.map((i) => i.difficulty), ...(mcqItems.length ? ['MCQ'] : [])])
   );
@@ -592,7 +828,7 @@ function processRoadmapSubModule({
     mcqs: mcqItems,
   };
 
-  writeModuleFile(slug, payload);
+  writeModuleFile(slug, payload, relDir);
 
   const searchEntries = [
     ...notes.map((n, idx) => ({
@@ -689,6 +925,8 @@ function collectFilesRecursive(dir, predicate) {
 function main() {
   console.log('Preparing complete static study notes, Q&As, and MCQs...');
   ensureCleanDir(TOPICS_DIR);
+  syncPublicAssets();
+  registerRoute('README.md', '#/');
 
   const collections = [];
   const searchIndex = [];
@@ -732,13 +970,22 @@ function main() {
       });
 
       if (modules.length > 0) {
+        const topicUrl = `#/topic/core-banks/${encodeURIComponent(topicId)}`;
+        const bankRel = path.relative(REPO_ROOT, path.join(qBankRoot, dir.name)).replace(/\\/g, '/');
+        const interviewRel = path.relative(REPO_ROOT, interviewDir).replace(/\\/g, '/');
+        registerRoute(bankRel, topicUrl);
+        registerRoute(`${bankRel}/README.md`, topicUrl);
+        registerRoute(interviewRel, topicUrl);
+        registerRoute(`${interviewRel}/README.md`, topicUrl);
+
         const readmePath = path.join(fs.existsSync(interviewDir) ? interviewDir : path.join(qBankRoot, dir.name), 'README.md');
+        const readmeRelPath = path.relative(REPO_ROOT, readmePath).replace(/\\/g, '/');
         let overviewFile = '';
         if (fs.existsSync(readmePath)) {
           const overviewMd = cleanReadmeOverview(fs.readFileSync(readmePath, 'utf8'));
           if (overviewMd.length > 40) {
             const ovSlug = `overview-core-banks-${topicId}`;
-            writeModuleFile(ovSlug, { id: ovSlug, title: meta.title, overviewMarkdown: overviewMd });
+            writeModuleFile(ovSlug, { id: ovSlug, title: meta.title, overviewMarkdown: overviewMd }, readmeRelPath);
             overviewFile = `data/topics/${ovSlug}.json`;
           }
         }
@@ -828,13 +1075,19 @@ function main() {
       }
 
       if (modules.length > 0) {
+        const topicUrl = `#/topic/roadmap/${encodeURIComponent(topicId)}`;
+        const stageRel = path.relative(REPO_ROOT, stagePath).replace(/\\/g, '/');
+        registerRoute(stageRel, topicUrl);
+        registerRoute(`${stageRel}/README.md`, topicUrl);
+
         const readmePath = path.join(stagePath, 'README.md');
+        const readmeRelPath = path.relative(REPO_ROOT, readmePath).replace(/\\/g, '/');
         let overviewFile = '';
         if (fs.existsSync(readmePath)) {
           const overviewMd = cleanReadmeOverview(fs.readFileSync(readmePath, 'utf8'));
           if (overviewMd.length > 40) {
             const ovSlug = `overview-roadmap-${topicId}`;
-            writeModuleFile(ovSlug, { id: ovSlug, title: stage.name, overviewMarkdown: overviewMd });
+            writeModuleFile(ovSlug, { id: ovSlug, title: stage.name, overviewMarkdown: overviewMd }, readmeRelPath);
             overviewFile = `data/topics/${ovSlug}.json`;
           }
         }
@@ -885,8 +1138,17 @@ function main() {
     collections,
   };
 
+  flushPendingPayloads();
+
   fs.writeFileSync(path.join(OUT_DIR, 'catalog.json'), JSON.stringify(catalog), 'utf8');
   fs.writeFileSync(path.join(OUT_DIR, 'search-index.json'), JSON.stringify(searchIndex), 'utf8');
+
+  if (unresolvedLinks.length > 0) {
+    console.warn(`Warning: ${unresolvedLinks.length} relative links could not be mapped to SPA routes:`);
+    for (const u of unresolvedLinks.slice(0, 20)) {
+      console.warn(`  ${u.source} -> ${u.href} (resolved: ${u.resolved})`);
+    }
+  }
 
   console.log(
     `Prepared ${totalNotes} detailed study note files + ${totalQuestions} Q&As/MCQs (${totalMcqs} quizzes) across ${totalModules} modules (${totalTopics} topics).`

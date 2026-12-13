@@ -887,4 +887,4 @@ docker node update --availability drain worker1
 
 | Previous | Index | Next |
 | :--- | :---: | ---: |
-| [← Networking Commands & Concepts Easy Guide](./06-Networking-Commands-and-Concepts-Easy-Guide.md) | [Index](../README.md) | [Kubernetes (K8s) Short Notes →](./08-Kubernetes-K8s-Short-Notes.md) |
+| [← Stage 06: Web Servers & Reverse Proxies](../06%20-%20Web%20Servers%20%26%20Reverse%20Proxies/README.md) | [Index](../../README.md) | [01 - Linux Kernel Namespaces Deep Dive →](./01-Container-Fundamentals-Cgroups-Namespaces/01-Linux-Kernel-Namespaces-Deep-Dive.md) |

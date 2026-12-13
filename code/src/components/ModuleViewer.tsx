@@ -28,6 +28,8 @@ interface ModuleViewerProps {
   prevModule: ModuleSummary | null;
   nextModule: ModuleSummary | null;
   focusItemId: string | null;
+  focusAnchor?: string | null;
+  focusNonce?: number;
   initialTab?: 'notes' | 'scenarios' | 'qa' | 'mcq' | null;
   mastered: Record<string, boolean>;
   flagged: Record<string, boolean>;
@@ -46,6 +48,8 @@ export function ModuleViewer({
   prevModule,
   nextModule,
   focusItemId,
+  focusAnchor = null,
+  focusNonce = 0,
   initialTab,
   mastered,
   flagged,
@@ -103,27 +107,67 @@ export function ModuleViewer({
     setForceRevealAll(false);
     setShowIntro(false);
     setStudyMode(moduleData.kind === 'mcq' ? 'practice' : 'read');
-  }, [moduleData.id, moduleData.kind, defaultTab]);
+  }, [moduleData.id, moduleData.kind]);
 
-  // If searching for a specific note inside a study unit, select that note tab & index
+  // Navigate to a specific note, scenario, tab, or heading anchor when requested via deep-link/search
   useEffect(() => {
-    if (!focusItemId) return;
-    const noteMatchIdx = notes.findIndex((n) => n.id === focusItemId);
-    if (noteMatchIdx !== -1) {
-      setActiveTab('notes');
-      setSelectedNoteIdx(noteMatchIdx);
-      return;
+    let matchedNote = false;
+    if (focusItemId) {
+      const noteMatchIdx = notes.findIndex((n) => n.id === focusItemId);
+      if (noteMatchIdx !== -1) {
+        setActiveTab('notes');
+        setSelectedNoteIdx(noteMatchIdx);
+        matchedNote = true;
+      } else {
+        const scenMatchIdx = scenarios.findIndex((s) => s.id === focusItemId);
+        if (scenMatchIdx !== -1) {
+          setActiveTab('scenarios');
+        } else if (initialTab) {
+          setActiveTab(initialTab);
+        }
+      }
+    } else if (initialTab) {
+      if (initialTab === 'notes' && notes.length > 0) setActiveTab('notes');
+      else if (initialTab === 'scenarios' && scenarios.length > 0) setActiveTab('scenarios');
+      else if (initialTab === 'qa' && moduleData.items.length > 0) setActiveTab('qa');
+      else if (initialTab === 'mcq' && mcqs.length > 0) setActiveTab('mcq');
     }
-    const scenMatchIdx = scenarios.findIndex((s) => s.id === focusItemId);
-    if (scenMatchIdx !== -1) {
-      setActiveTab('scenarios');
-    }
+
+    if (!focusItemId && !focusAnchor && !initialTab) return;
+
     const timer = setTimeout(() => {
-      const el = document.getElementById(`q-${focusItemId}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 140);
+      if (focusAnchor) {
+        let decodedAnchor = focusAnchor;
+        try {
+          decodedAnchor = decodeURIComponent(focusAnchor);
+        } catch {
+          // keep raw anchor
+        }
+        const anchorEl =
+          document.getElementById(decodedAnchor) ||
+          document.getElementById(decodedAnchor.toLowerCase());
+        if (anchorEl) {
+          anchorEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+      }
+      if (matchedNote) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (focusItemId) {
+        const el = document.getElementById(`q-${focusItemId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+      }
+      if (initialTab) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 120);
     return () => clearTimeout(timer);
-  }, [focusItemId, moduleData.id, notes, scenarios]);
+  }, [focusNonce, focusItemId, focusAnchor, initialTab, moduleData.id, notes, scenarios, moduleData.items.length, mcqs.length]);
 
   const difficulties = useMemo(() => {
     const set = new Set(moduleData.items.map((i) => i.difficulty));
